@@ -26,7 +26,9 @@ const IZV_LABEL = { "Glazbenik": "Glazbenik (svira s drugima)", "Solo izvođač"
 const IZV_OPTS = IZV_VRSTE.map(v => [v, IZV_LABEL[v]]);
 const INSTRUMENTI = ["Vokal", "Gitara", "Bas gitara", "Bubnjevi", "Udaraljke", "Klavijature", "Harmonika", "Tambura", "Violina", "Violončelo", "Kontrabas", "Saksofon", "Truba", "Klarinet", "Flauta", "DJ", "Produkcija", "Ostalo"];
 const ZANROVI = ["Pop", "Rock", "Metal", "Punk", "Jazz", "Blues", "Funk i soul", "Tamburica", "Narodna", "Zabavna", "Klasična", "Elektronika", "Hip-hop", "Etno", "Kantautorska", "Dječja", "Duhovna"];
-const DOSTUPNO = ["Svirke i svadbe", "Zamjene", "Studijsko snimanje", "Poduka", "Tražim bend", "Bend traži članove"];
+const DOSTUPNO = ["Svirke i koncerti", "Svadbe i proslave", "Zamjene", "Studijsko snimanje", "Poduka", "Tražim bend", "Bend traži članove"];
+// Stara oznaka "Svirke i svadbe" (prvi profili) vrijedi kao obje nove.
+const dostupnoOf = o => (o.dostupno || []).flatMap(d => d === "Svirke i svadbe" ? ["Svirke i koncerti", "Svadbe i proslave"] : [d]);
 const IZV_JAVNO = "id,autor,vrsta,naziv,instrumenti,zanrovi,dostupno,grad,drzava,opis,cijena,poveznica,video,slika,created_at,updated_at";
 const TOPICS = ["Instrumenti", "Bendovi i svirke", "Studio i snimanje", "Učenje i poduka", "Razgovor"];
 const PODKAT = {
@@ -352,7 +354,7 @@ async function izvodacForm(existing) {
   openForm({
     title: existing ? "Uredi profil u imeniku" : "Novi profil u imeniku", submit: existing ? "Spremi promjene" : "Objavi profil",
     done: existing ? "Spremljeno" : "Profil je objavljen",
-    values: existing ? { ...existing, kontakt, video: existing.video ? "https://youtu.be/" + existing.video : "" } : { vrsta: "Glazbenik" },
+    values: existing ? { ...existing, dostupno: dostupnoOf(existing), kontakt, video: existing.video ? "https://youtu.be/" + existing.video : "" } : { vrsta: "Glazbenik" },
     fields: [
       [{ name: "vrsta", label: "Tko si", options: IZV_OPTS, required: true }, { name: "naziv", label: "Ime ili naziv benda", required: true, max: 80, min_len: 2 }],
       { name: "instrumenti", label: "Instrumenti", type: "checks", options: INSTRUMENTI, max: 8, hint: "Za bend označi postavu. Najviše 8." },
@@ -393,7 +395,7 @@ const muzCard = o => h("a", { class: "muz-card", href: "/glazbenik/" + o.id }, m
     h("b", { class: "muz-name" }, o.naziv),
     h("span", { class: "muz-meta" }, o.instrumenti.join(", ")),
     h("span", { class: "muz-meta" }, "📍 " + place(o)),
-    o.dostupno?.length ? h("span", { class: "muz-avail" }, o.dostupno.slice(0, 3).join(" · ")) : null));
+    o.dostupno?.length ? h("span", { class: "muz-avail" }, dostupnoOf(o).slice(0, 3).join(" · ")) : null));
 const chipList = (label, items) => items?.length ? h("div", { class: "muz-chips" }, h("span", { class: "muz-chips-l" }, label), items.map(x => h("span", { class: "pill" }, x))) : null;
 
 function posaoForm(existing) {
@@ -1361,7 +1363,7 @@ const views = {
     const rows = await q(sb.from("izvodaci").select(IZV_JAVNO).order("updated_at", { ascending: false }).limit(LIMIT));
     if (!alive()) return;
     redraw = () => fill(list, rows.filter(o => (!st.vrsta || o.vrsta === st.vrsta) && (!st.instrument || o.instrumenti.includes(st.instrument))
-        && (!st.zanr || o.zanrovi.includes(st.zanr)) && (!st.dostupno || o.dostupno.includes(st.dostupno)) && (!st.drzava || o.drzava === st.drzava)
+        && (!st.zanr || o.zanrovi.includes(st.zanr)) && (!st.dostupno || dostupnoOf(o).includes(st.dostupno)) && (!st.drzava || o.drzava === st.drzava)
         && hit(st.q, o.naziv, o.opis, o.grad, o.instrumenti.join(" "), o.zanrovi.join(" "))).map(muzCard),
       rows.length ? emptyBox("Nema takvih profila", "Promijeni pretragu ili filtre.") : emptyBox("Imenik je još prazan", "Budi prvi: dodaj svoj profil ili profil svog benda."));
     redraw();
@@ -1380,7 +1382,7 @@ const views = {
       h("div", { class: "muz-side" }, o.slika ? h("button", { type: "button", class: "muz-big-btn", "aria-label": "Povećaj fotografiju", onclick: () => openGallery([o.slika], 0, o.naziv) }, muzPhoto(o, "muz-big")) : muzPhoto(o, "muz-big")),
       h("div", { class: "stack" },
         h("div", {}, h("span", { class: "tag" }, IZV_LABEL[o.vrsta] || o.vrsta), h("h1", { class: "muz-title" }, o.naziv), h("div", { class: "meta" }, h("span", {}, "📍 " + place(o)), o.cijena ? h("span", { class: "value" }, o.cijena) : null)),
-        chipList("Instrumenti", o.instrumenti), chipList("Žanrovi", o.zanrovi), chipList("Dostupan za", o.dostupno),
+        chipList("Instrumenti", o.instrumenti), chipList("Žanrovi", o.zanrovi), chipList("Dostupan za", dostupnoOf(o)),
         h("p", { class: "prose" }, o.opis), pv,
         o.video ? videoBox(o.video, o.naziv) : null,
         h("p", { class: "by" }, "Profil objavio: ", authorLink(o.autor), " · ažurirano " + date(o.updated_at)),
