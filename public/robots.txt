@@ -3,5 +3,11 @@ Allow: /
 Disallow: /racun
 Disallow: /prijave
 Disallow: /nova-lozinka
+Disallow: /statistika
+Disallow: /kalendari
+Disallow: /uvoz-dogadaja
+Disallow: /uvoz-opreme
+# Cloudflareove interne adrese (npr. zaštita e-mail adresa) nisu stranice za tražilice.
+Disallow: /cdn-cgi/
 
 Sitemap: https://bisstage.com/sitemap.xml
