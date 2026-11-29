@@ -22,6 +22,8 @@ const CURS = { EUR: "€", KM: "KM", RSD: "RSD", MKD: "MKD" };
 const JOBS = ["Svirka", "Stalni angažman", "Studijsko snimanje", "Poduka", "Bend traži člana"];
 // Imenik glazbenika i bendova
 const IZV_VRSTE = ["Glazbenik", "Solo izvođač", "Bend ili sastav"];
+const IZV_LABEL = { "Glazbenik": "Glazbenik (svira s drugima)", "Solo izvođač": "Solo izvođač (nastupa sam)", "Bend ili sastav": "Bend ili sastav" };
+const IZV_OPTS = IZV_VRSTE.map(v => [v, IZV_LABEL[v]]);
 const INSTRUMENTI = ["Vokal", "Gitara", "Bas gitara", "Bubnjevi", "Udaraljke", "Klavijature", "Harmonika", "Tambura", "Violina", "Violončelo", "Kontrabas", "Saksofon", "Truba", "Klarinet", "Flauta", "DJ", "Produkcija", "Ostalo"];
 const ZANROVI = ["Pop", "Rock", "Metal", "Punk", "Jazz", "Blues", "Funk i soul", "Tamburica", "Narodna", "Zabavna", "Klasična", "Elektronika", "Hip-hop", "Etno", "Kantautorska", "Dječja", "Duhovna"];
 const DOSTUPNO = ["Svirke i svadbe", "Zamjene", "Studijsko snimanje", "Poduka", "Tražim bend", "Bend traži članove"];
@@ -352,7 +354,7 @@ async function izvodacForm(existing) {
     done: existing ? "Spremljeno" : "Profil je objavljen",
     values: existing ? { ...existing, kontakt, video: existing.video ? "https://youtu.be/" + existing.video : "" } : { vrsta: "Glazbenik" },
     fields: [
-      [{ name: "vrsta", label: "Tko si", options: IZV_VRSTE, required: true }, { name: "naziv", label: "Ime ili naziv benda", required: true, max: 80, min_len: 2 }],
+      [{ name: "vrsta", label: "Tko si", options: IZV_OPTS, required: true }, { name: "naziv", label: "Ime ili naziv benda", required: true, max: 80, min_len: 2 }],
       { name: "instrumenti", label: "Instrumenti", type: "checks", options: INSTRUMENTI, max: 8, hint: "Za bend označi postavu. Najviše 8." },
       { name: "zanrovi", label: "Žanrovi", type: "checks", options: ZANROVI, max: 6, hint: "Najviše 6." },
       { name: "dostupno", label: "Dostupan za", type: "checks", options: DOSTUPNO, max: 6 },
@@ -387,7 +389,7 @@ function muzPhoto(o, cls = "muz-photo") {
 }
 const muzCard = o => h("a", { class: "muz-card", href: "/glazbenik/" + o.id }, muzPhoto(o),
   h("span", { class: "muz-info" },
-    h("span", { class: "tag" }, o.vrsta),
+    h("span", { class: "tag" }, IZV_LABEL[o.vrsta] || o.vrsta),
     h("b", { class: "muz-name" }, o.naziv),
     h("span", { class: "muz-meta" }, o.instrumenti.join(", ")),
     h("span", { class: "muz-meta" }, "📍 " + place(o)),
@@ -422,7 +424,7 @@ function search(id, label, st, ph) {
 }
 function pick(id, label, st, key, opts) {
   return h("label", { class: "field", for: id }, label, h("select", { id, onchange: e => { st[key] = e.target.value; redraw(); } },
-    h("option", { value: "" }, "Sve"), opts.map(o => h("option", { value: o, selected: st[key] === o }, o))));
+    h("option", { value: "" }, "Sve"), opts.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o]; return h("option", { value: v, selected: st[key] === v }, l); })));
 }
 function contact(o) {
   if (!session) return h("div", { class: "contact" }, h("a", { href: "/prijava", onclick: () => { try { sessionStorage.setItem("povratak", location.pathname); } catch {} } }, "Prijavi se"), " da vidiš kontakt.");
@@ -1352,7 +1354,7 @@ const views = {
     const add = h("button", { class: "btn", type: "button", onclick: () => izvodacForm() }, "Dodaj svoj profil");
     $("main").replaceChildren(
       pageHead("Glazbenici i bendovi", "Imenik glazbenika, solo izvođača i bendova iz regije. Nađi zamjenu, člana benda, bend za svadbu ili učitelja.", add),
-      h("div", { class: "tools muz-tools" }, search("q-muz", "Pretraži", st, "ime, grad, repertoar…"), pick("v-muz", "Tko", st, "vrsta", IZV_VRSTE),
+      h("div", { class: "tools muz-tools" }, search("q-muz", "Pretraži", st, "ime, grad, repertoar…"), pick("v-muz", "Tko", st, "vrsta", IZV_OPTS),
         pick("i-muz", "Instrument", st, "instrument", INSTRUMENTI), pick("z-muz", "Žanr", st, "zanr", ZANROVI),
         pick("a-muz", "Dostupan za", st, "dostupno", DOSTUPNO), pick("d-muz", "Država", st, "drzava", COUNTRIES)),
       list);
@@ -1377,7 +1379,7 @@ const views = {
     $("main").replaceChildren(back, h("div", { class: "muz-page" },
       h("div", { class: "muz-side" }, o.slika ? h("button", { type: "button", class: "muz-big-btn", "aria-label": "Povećaj fotografiju", onclick: () => openGallery([o.slika], 0, o.naziv) }, muzPhoto(o, "muz-big")) : muzPhoto(o, "muz-big")),
       h("div", { class: "stack" },
-        h("div", {}, h("span", { class: "tag" }, o.vrsta), h("h1", { class: "muz-title" }, o.naziv), h("div", { class: "meta" }, h("span", {}, "📍 " + place(o)), o.cijena ? h("span", { class: "value" }, o.cijena) : null)),
+        h("div", {}, h("span", { class: "tag" }, IZV_LABEL[o.vrsta] || o.vrsta), h("h1", { class: "muz-title" }, o.naziv), h("div", { class: "meta" }, h("span", {}, "📍 " + place(o)), o.cijena ? h("span", { class: "value" }, o.cijena) : null)),
         chipList("Instrumenti", o.instrumenti), chipList("Žanrovi", o.zanrovi), chipList("Dostupan za", o.dostupno),
         h("p", { class: "prose" }, o.opis), pv,
         o.video ? videoBox(o.video, o.naziv) : null,
