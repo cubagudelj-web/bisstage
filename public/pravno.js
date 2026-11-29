@@ -12,7 +12,7 @@ window.PRAVNO = {
       ["Koje podatke prikupljamo",
         ["Podaci o računu: e-mail adresa, lozinka (čuvamo je samo u šifriranom obliku koji nitko ne može pročitati), ime ili nadimak koje upišeš te profilna slika, ako je dodaš.",
          "Spremljeni oglasi i spremljene pretrage, koje vidiš samo ti.",
-         "Sadržaj koji objaviš: oglasi, fotografije, poveznice na YouTube videe, poslovi, događaji i plakati, teme i odgovori na forumu, oprema i ocjene te kontakt (telefon ili e-mail) koji sam upišeš u oglas ili posao.",
+         "Sadržaj koji objaviš: oglasi, fotografije, poveznice na YouTube videe, poslovi, događaji i plakati, teme i odgovori na forumu, oprema i ocjene, profili u imeniku glazbenika (ime ili naziv benda, instrumenti, grad, opis, fotografija, poveznice) te kontakt (telefon ili e-mail) koji sam upišeš u oglas ili posao.",
          "Tehnički podaci: IP adresa, vrijeme pristupa i vrsta preglednika, koje automatski bilježe poslužitelji naših pružatelja usluga radi rada i sigurnosti stranice."],
         "Ne prikupljamo podatke o plaćanju, ne pratimo te po drugim stranicama i ne koristimo alate za analitiku ni oglašavanje."],
       ["Zašto ih koristimo",
