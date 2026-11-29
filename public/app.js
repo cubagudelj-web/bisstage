@@ -29,6 +29,9 @@ const ZANROVI = ["Pop", "Rock", "Metal", "Punk", "Jazz", "Blues", "Funk i soul",
 const DOSTUPNO = ["Svirke i koncerti", "Svadbe i proslave", "Zamjene", "Studijsko snimanje", "Poduka", "Tražim bend", "Bend traži članove"];
 // Stara oznaka "Svirke i svadbe" (prvi profili) vrijedi kao obje nove.
 const dostupnoOf = o => (o.dostupno || []).flatMap(d => d === "Svirke i svadbe" ? ["Svirke i koncerti", "Svadbe i proslave"] : [d]);
+// Prostori i usluge
+const MJ_VRSTE = ["Prostor za probe", "Studio za snimanje", "Servis i popravak", "Izrada instrumenata", "Glazbena trgovina", "Najam opreme", "Glazbena škola"];
+const MJ_ICON = { "Prostor za probe": "🥁", "Studio za snimanje": "🎙️", "Servis i popravak": "🔧", "Izrada instrumenata": "🪵", "Glazbena trgovina": "🛒", "Najam opreme": "🔊", "Glazbena škola": "🎓" };
 const IZV_JAVNO = "id,autor,vrsta,naziv,instrumenti,zanrovi,dostupno,grad,drzava,opis,cijena,poveznica,video,slika,created_at,updated_at";
 const TOPICS = ["Instrumenti", "Bendovi i svirke", "Studio i snimanje", "Učenje i poduka", "Razgovor"];
 const PODKAT = {
@@ -58,7 +61,7 @@ let sb = null;
 let session = null;
 let me = null; // { id, ime, admin }
 let navToken = 0;
-const filters = { dogadaji: { q: "", vrsta: "", drzava: "" }, prijave: { tab: "otvorene" }, mojeObjave: { tab: "oglasi" }, oglasi: { q: "", cat: "", drzava: "" }, poslovi: { q: "", vrsta: "", drzava: "" }, forum: { q: "", kat: "", pod: "" }, ocjene: { q: "", kat: "" }, glazbenici: { q: "", vrsta: "", instrument: [], zanr: [], drzava: "", dostupno: [] } };
+const filters = { dogadaji: { q: "", vrsta: "", drzava: "" }, prijave: { tab: "otvorene" }, mojeObjave: { tab: "oglasi" }, oglasi: { q: "", cat: "", drzava: "" }, poslovi: { q: "", vrsta: "", drzava: "" }, forum: { q: "", kat: "", pod: "" }, ocjene: { q: "", kat: "" }, glazbenici: { q: "", vrsta: "", instrument: [], zanr: [], drzava: "", dostupno: [] }, prostori: { q: "", vrsta: [], drzava: "" } };
 const open = new Set();
 const nameCache = new Map();
 const avatarCache = new Map();
@@ -385,6 +388,51 @@ async function izvodacForm(existing) {
     },
   });
 }
+function mjestoForm(existing) {
+  if (needLogin()) return;
+  openForm({
+    title: existing ? "Uredi mjesto" : "Dodaj prostor ili uslugu", submit: existing ? "Spremi promjene" : "Objavi",
+    done: existing ? "Spremljeno" : "Objavljeno", values: existing || { vrsta: "Prostor za probe" },
+    fields: [
+      [{ name: "vrsta", label: "Vrsta", options: MJ_VRSTE, required: true }, { name: "naziv", label: "Naziv", required: true, max: 90, min_len: 2 }],
+      { name: "adresa", label: "Adresa", required: true, max: 120, min_len: 3, hint: "Ulica i broj, npr. Savska cesta 25. Po adresi se prikazuje karta." },
+      [{ name: "grad", label: "Grad", required: true, max: 60 }, { name: "drzava", label: "Država", options: COUNTRIES, required: true }],
+      { name: "opis", label: "Opis", type: "textarea", required: true, max: 2000, hint: "Što nudite, oprema, veličina prostora, usluge, za koga je…" },
+      [{ name: "cijena", label: "Cijena (nije obavezno)", max: 80, hint: "npr. 10 € po satu" }, { name: "radno_vrijeme", label: "Radno vrijeme (nije obavezno)", max: 120, hint: "npr. Pon–pet 10–20 h" }],
+      [{ name: "kontakt", label: "Kontakt", max: 120, hint: "Telefon ili e-mail. Vidljiv je svima." }, { name: "poveznica", label: "Web ili društvene mreže", type: "url", max: 300 }],
+      { name: "slike", label: "Fotografije (najviše 4, nije obavezno)", type: "file", hint: existing?.slike?.length ? "Ako odabereš nove, zamijenit će postojeće." : "Prostor, studio, radionica…" }],
+    save: async (v, files) => {
+      if (files.length > 4) throw new UserError("Možeš dodati najviše 4 fotografije.");
+      const poveznica = v.poveznica ? (/^https?:\/\//i.test(v.poveznica) ? v.poveznica : "https://" + v.poveznica) : null;
+      const id = existing?.id || crypto.randomUUID();
+      const row = { vrsta: v.vrsta, naziv: v.naziv, adresa: v.adresa, grad: v.grad, drzava: v.drzava, opis: v.opis,
+        cijena: v.cijena || null, radno_vrijeme: v.radno_vrijeme || null, kontakt: v.kontakt || null, poveznica };
+      let old = null;
+      if (files.length) {
+        const owner = existing?.autor || uid();
+        if (owner !== uid()) throw new UserError("Fotografije može mijenjati samo onaj tko je dodao mjesto.");
+        row.slike = [];
+        for (const f of files) {
+          const path = `${uid()}/mjesta/${id}/${crypto.randomUUID()}.jpg`;
+          await q(sb.storage.from("slike").upload(path, await shrink(f), { contentType: "image/jpeg", upsert: false }));
+          row.slike.push(path);
+        }
+        old = existing?.slike;
+      }
+      if (existing) await q(sb.from("mjesta").update({ ...row, updated_at: new Date().toISOString() }).eq("id", id));
+      else { await q(sb.from("mjesta").insert({ id, ...row })); setTimeout(() => go("/prostor/" + id)); }
+      await removeSlike(old);
+    },
+  });
+}
+const mjCard = o => h("a", { class: "muz-card", href: "/prostor/" + o.id },
+  o.slike?.length ? h("img", { class: "muz-photo", src: imgUrl(o.slike[0]), alt: "", loading: "lazy" }) : h("span", { class: "muz-photo ph", "aria-hidden": "true" }, MJ_ICON[o.vrsta] || "♪"),
+  h("span", { class: "muz-info" },
+    h("span", { class: "tag" }, o.vrsta),
+    h("b", { class: "muz-name" }, o.naziv),
+    h("span", { class: "muz-meta" }, "📍 " + o.adresa + ", " + o.grad),
+    o.cijena ? h("span", { class: "muz-avail" }, o.cijena) : null));
+
 const IZV_ICON = { "Glazbenik": "🎸", "Solo izvođač": "🎤", "Bend ili sastav": "🎶" };
 function muzPhoto(o, cls = "muz-photo") {
   return o.slika ? h("img", { class: cls, src: imgUrl(o.slika), alt: "", loading: "lazy" }) : h("span", { class: cls + " ph", "aria-hidden": "true" }, IZV_ICON[o.vrsta] || "♪");
@@ -1021,7 +1069,8 @@ const views = {
         secCard("glazbenici", "Glazbenici", "Imenik glazbenika i bendova.", "izvodaci"),
         secCard("forum", "Forum", "Pitanja i savjeti među glazbenicima.", "teme"),
         secCard("ocjene", "Ocjene opreme", "Iskustva glazbenika prije kupnje.", "oprema"),
-        secCard("dogadaji", "Događaji", "Koncerti, festivali i radionice.", "dogadaji"))));
+        secCard("dogadaji", "Događaji", "Koncerti, festivali i radionice.", "dogadaji"),
+        secCard("prostori", "Prostori i usluge", "Probe, studiji, servisi, trgovine.", "mjesta"))));
     const box = (title, href, cls = "rows") => { const list = h("div", { class: cls }, loading()); return [list, h("section", {}, h("h2", {}, title, h("a", { href: "/" + href }, "Sve")), list)]; };
     const [a, as] = box("Novi oglasi", "oglasi"), [j, js] = box("Novi poslovi", "poslovi"), [t, ts] = box("Na forumu", "forum"), [g, gs] = box("Najbolje ocijenjeno", "ocjene", "stack");
     const featList = h("div", { class: "feat-grid" });
@@ -1036,14 +1085,14 @@ const views = {
       newest("oglasi", OGLAS_JAVNO), newest("poslovi", POSAO_JAVNO), newest("teme_pregled", "*"),
       q(activeAds(sb.from("oglasi").select(OGLAS_JAVNO)).gt("istaknut_do", new Date().toISOString()).order("istaknut_od", { ascending: false }).limit(4)),
       q(sb.from("oprema_pregled").select("*").gt("broj_ocjena", 0).order("prosjek", { ascending: false }).limit(2)),
-      count("oglasi"), count("poslovi"), count("teme"), count("oprema"), count("izvodaci").catch(() => "–"),
+      count("oglasi"), count("poslovi"), count("teme"), count("oprema"), count("izvodaci").catch(() => "–"), count("mjesta").catch(() => "–"),
       upcoming().limit(4).then(r => r.data || []).catch(() => []),
     ]);
     const ev = counts.pop();
     await loadNames([...og, ...po, ...te, ...ft].map(x => x.autor));
     if (!alive()) return;
-    const forms = { oglasi: ["oglas", "oglasa", "oglasa"], poslovi: ["posao", "posla", "poslova"], teme: ["tema", "teme", "tema"], oprema: ["model", "modela", "modela"], izvodaci: ["profil", "profila", "profila"] };
-    ["oglasi", "poslovi", "teme", "oprema", "izvodaci"].forEach((k, i) => { const el = document.querySelector(`[data-c="${k}"]`); if (el && typeof counts[i] === "number") el.textContent = plural(counts[i], ...forms[k]) + " →"; });
+    const forms = { oglasi: ["oglas", "oglasa", "oglasa"], poslovi: ["posao", "posla", "poslova"], teme: ["tema", "teme", "tema"], oprema: ["model", "modela", "modela"], izvodaci: ["profil", "profila", "profila"], mjesta: ["mjesto", "mjesta", "mjesta"] };
+    ["oglasi", "poslovi", "teme", "oprema", "izvodaci", "mjesta"].forEach((k, i) => { const el = document.querySelector(`[data-c="${k}"]`); if (el && typeof counts[i] === "number") el.textContent = plural(counts[i], ...forms[k]) + " →"; });
     // kartice preko fotografije: sljedeći događaj, najnoviji oglas, najnoviji posao
     const hc = (cls, href, label, text) => h("a", { class: "hero-card " + cls, href }, h("span", {}, label), h("em", {}, text));
     const e0 = ev[0], o0 = ft[0] || og[0], p0 = po[0];
@@ -1387,6 +1436,44 @@ const views = {
         && hit(st.q, o.naziv, o.opis, o.grad, o.instrumenti.join(" "), o.zanrovi.join(" "))).map(muzCard),
       rows.length ? emptyBox("Nema takvih profila", "Promijeni pretragu ili filtre.") : emptyBox("Imenik je još prazan", "Budi prvi: dodaj svoj profil ili profil svog benda."));
     redraw();
+  },
+
+  async prostori(_, alive) {
+    const st = filters.prostori, list = h("div", { class: "muz-grid" }, loading());
+    $("main").replaceChildren(
+      pageHead("Prostori i usluge", "Prostori za probe, studiji, servisi, trgovine, najam opreme i glazbene škole u regiji.", h("button", { class: "btn", type: "button", onclick: () => mjestoForm() }, "Dodaj mjesto")),
+      h("div", { class: "tools muz-tools" }, search("q-mj", "Pretraži", st, "naziv, grad, usluga…"), multiPick("v-mj", "Vrsta", st, "vrsta", MJ_VRSTE), pick("d-mj", "Država", st, "drzava", COUNTRIES)),
+      list);
+    const rows = await q(sb.from("mjesta").select("*").order("updated_at", { ascending: false }).limit(LIMIT));
+    if (!alive()) return;
+    redraw = () => fill(list, rows.filter(o => (!st.vrsta.length || st.vrsta.includes(o.vrsta)) && (!st.drzava || o.drzava === st.drzava)
+        && hit(st.q, o.naziv, o.opis, o.grad, o.adresa, o.vrsta)).map(mjCard),
+      rows.length ? emptyBox("Nema takvih mjesta", "Promijeni pretragu ili filtre.") : emptyBox("Još nema mjesta", "Dodaj prvi prostor za probe, studio ili servis koji znaš."));
+    redraw();
+  },
+
+  async prostor(id, alive) {
+    const back = h("a", { class: "back", href: "/prostori" }, "Natrag na prostore i usluge");
+    $("main").replaceChildren(back, loading());
+    const [o] = await q(sb.from("mjesta").select("*").eq("id", id).limit(1));
+    if (o) await loadNames([o.autor]);
+    if (!alive()) return;
+    if (!o) { $("main").replaceChildren(back, emptyBox("Ovo mjesto više ne postoji", "Pogledaj ostala mjesta.")); return; }
+    setTitle(o.naziv);
+    const fact = (k, v) => v ? [h("dt", {}, k), h("dd", {}, v)] : [];
+    const pv = o.poveznica ? h("a", { href: o.poveznica, target: "_blank", rel: "noopener nofollow ugc" }, o.poveznica.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")) : null;
+    $("main").replaceChildren(back, h("div", { class: "stack" },
+      h("div", {}, h("span", { class: "tag" }, (MJ_ICON[o.vrsta] || "") + " " + o.vrsta), h("h1", { class: "muz-title" }, o.naziv), h("div", { class: "meta" }, h("span", {}, "📍 " + o.adresa + ", " + place(o)))),
+      o.slike?.length ? h("div", { class: "gallery" }, o.slike.map((p, i) => h("button", { type: "button", class: "thumb-btn", "aria-label": `Otvori fotografiju ${i + 1} od ${o.slike.length}`, onclick: () => openGallery(o.slike, i, o.naziv) },
+        h("img", { src: imgUrl(p), alt: o.naziv, loading: "lazy" })))) : null,
+      h("dl", { class: "facts" }, ...fact("Cijena", o.cijena), ...fact("Radno vrijeme", o.radno_vrijeme), ...fact("Kontakt", o.kontakt), ...fact("Web", pv)),
+      h("p", { class: "prose" }, o.opis),
+      eventMap({ mjesto: o.adresa, grad: o.grad, drzava: o.drzava }),
+      h("p", { class: "by" }, "Dodao: ", authorLink(o.autor), " · ažurirano " + date(o.updated_at)),
+      h("div", { class: "actions" },
+        canEdit(o) || me?.admin ? h("button", { class: "btn small quiet", type: "button", onclick: () => mjestoForm(o) }, "Uredi") : null,
+        delBtn(o, async () => { await removeSlike(o.slike); await q(sb.from("mjesta").delete().eq("id", o.id)); go("/prostori"); }),
+        shareBtn("/prostor/" + o.id, o.naziv), reportBtn("mjesto", o, "/prostor/" + o.id, o.naziv))));
   },
 
   async glazbenik(id, alive) {
@@ -1884,7 +1971,8 @@ function deleteAccount() {
       ]);
       const od = (await hasColumn("odgovori", "slike")) ? await q(sb.from("odgovori").select("slike").eq("autor", uid())) : [];
       const iz = await q(sb.from("izvodaci").select("slika").eq("autor", uid())).catch(() => []);
-      const paths = [...og.flatMap(o => o.slike || []), ...op.map(o => o.slika), ...ev.map(e => e.plakat), ...od.flatMap(o => o.slike || []), ...iz.map(o => o.slika), me?.slika].filter(Boolean);
+      const mj = await q(sb.from("mjesta").select("slike").eq("autor", uid())).catch(() => []);
+      const paths = [...og.flatMap(o => o.slike || []), ...op.map(o => o.slika), ...ev.map(e => e.plakat), ...od.flatMap(o => o.slike || []), ...iz.map(o => o.slika), ...mj.flatMap(o => o.slike || []), me?.slika].filter(Boolean);
       for (let i = 0; i < paths.length; i += 100) await removeSlike(paths.slice(i, i + 100));
       await q(sb.rpc("obrisi_racun"));
       await sb.auth.signOut();
@@ -1952,7 +2040,7 @@ function authPage(title, text, fields, submitLabel, run, links = [], google = tr
 /* ------------------------------------------------------------------ */
 /* Usmjeravanje i pokretanje                                           */
 /* ------------------------------------------------------------------ */
-const NAV_OF = { glazbenik: "glazbenici", dogadaj: "dogadaji", tema: "forum", oprema: "ocjene", oglas: "oglasi", posao: "poslovi", prijava: "account", registracija: "account", racun: "account", prijave: "account", kalendari: "dogadaji", statistika: "account", "uvoz-dogadaja": "dogadaji", "uvoz-opreme": "ocjene" };
+const NAV_OF = { prostor: "prostori", glazbenik: "glazbenici", dogadaj: "dogadaji", tema: "forum", oprema: "ocjene", oglas: "oglasi", posao: "poslovi", prijava: "account", registracija: "account", racun: "account", prijave: "account", kalendari: "dogadaji", statistika: "account", "uvoz-dogadaja": "dogadaji", "uvoz-opreme": "ocjene" };
 
 const TITLE = "BisStage – oglasnik instrumenata, poslovi za glazbenike i forum";
 function setTitle(t) { document.title = t ? `${t} – BisStage` : TITLE; }
@@ -1976,7 +2064,7 @@ async function route(keepScroll) {
   const token = ++navToken;
   const alive = () => token === navToken;
   const raw = location.pathname.replace(/^\/+|\/+$/g, "") || "pocetna";
-  const m = raw.match(/^(tema|oprema|oglas|posao|korisnik|dogadaj|glazbenik)\/([0-9a-f-]{36})$/);
+  const m = raw.match(/^(tema|oprema|oglas|posao|korisnik|dogadaj|glazbenik|prostor)\/([0-9a-f-]{36})$/);
   const name = m ? m[1] : views[raw] ? raw : "pocetna";
   redraw = () => {};
   if (!keepScroll) open.clear(); // prelaskom na drugi dio stranice otvoreni oglasi se zatvaraju

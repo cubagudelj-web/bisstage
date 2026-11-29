@@ -3,8 +3,8 @@ import { rest } from "../lib/seo.js";
 // Karta stranice za Google: početne stranice dijelova i sve javne objave.
 export async function onRequestGet({ request }) {
   const origin = new URL(request.url).origin;
-  const fixed = ["/", "/oglasi", "/poslovi", "/glazbenici", "/forum", "/ocjene", "/dogadaji", "/uvjeti", "/privatnost"];
-  const parts = [["oglas", "oglasi"], ["posao", "poslovi"], ["tema", "teme"], ["oprema", "oprema"], ["dogadaj", "dogadaji"], ["glazbenik", "izvodaci"]];
+  const fixed = ["/", "/oglasi", "/poslovi", "/glazbenici", "/prostori", "/forum", "/ocjene", "/dogadaji", "/uvjeti", "/privatnost"];
+  const parts = [["oglas", "oglasi"], ["posao", "poslovi"], ["tema", "teme"], ["oprema", "oprema"], ["dogadaj", "dogadaji"], ["glazbenik", "izvodaci"], ["prostor", "mjesta"]];
   const now = new Date().toISOString();
   const extra = { oglasi: `&prodano=eq.false&istjece=gt.${now}` };
   const lists = await Promise.all(parts.map(([, t]) => rest(`${t}?select=id,created_at&order=created_at.desc&limit=5000${extra[t] || ""}`).catch(() => null)));

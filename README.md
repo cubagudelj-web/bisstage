@@ -46,6 +46,7 @@ Tajni ključ (`sb_secret_` ili `service_role`) nikada ne ide u ovaj repozitorij.
 27. Zatim `supabase/26-gitare-bas-pojacala-forum-slike.sql` (Akustične/Električne gitare, Bas pojačala, fotografije u odgovorima na forumu; uključuje 23 i 25).
 28. Zatim `supabase/27-oprema-naziv.sql` (promjena naziva opreme).
 29. Zatim `supabase/28-glazbenici.sql` (imenik glazbenika i bendova).
+30. Zatim `supabase/29-prostori-usluge.sql` (rubrika Prostori i usluge).
 
 ### Zaštita od botova (Cloudflare Turnstile)
 1. Cloudflare → **Turnstile** → **Add widget**, hostname `bisstage.com`, način **Managed**.
