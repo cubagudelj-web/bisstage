@@ -503,3 +503,10 @@ a.row:hover, summary.row:hover { background: var(--accent-soft); }
 .map-note { font-size: .8rem; }
 .map-link { align-self: flex-start; }
 @media (max-width: 560px) { .map-box { aspect-ratio: 4 / 3; } }
+
+/* Gumb "Podijeli" */
+.share { position: relative; display: inline-flex; }
+.share .btn .ico { margin-right: 6px; }
+.share-menu { position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 30; min-width: 200px; display: flex; flex-direction: column; padding: 6px; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r-sm, 12px); box-shadow: var(--shadow, 0 10px 30px rgba(21,23,60,.15)); }
+.share-menu a, .share-menu button { display: block; text-align: left; padding: 10px 12px; border-radius: 8px; color: var(--fg); text-decoration: none; background: none; border: 0; font: inherit; cursor: pointer; }
+.share-menu a:hover, .share-menu button:hover { background: var(--accent-soft); }

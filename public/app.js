@@ -542,10 +542,40 @@ function adBody(o) {
       ...soldBtns(o),
       canEdit(o) ? h("button", { class: "btn small quiet", type: "button", onclick: () => oglasForm(o) }, "Uredi") : null,
       delBtn(o, async () => { await removeSlike(o.slike); await q(sb.from("oglasi").delete().eq("id", o.id)); }),
-      reportBtn("oglas", o, "/oglas/" + o.id, o.naslov)),
+      shareBtn("/oglas/" + o.id, o.naslov), reportBtn("oglas", o, "/oglas/" + o.id, o.naslov)),
   ];
 }
 const RAZLOZI = ["Spam ili reklama", "Prijevara ili lažna objava", "Uvredljiv sadržaj", "Nezakonit sadržaj", "Ne pripada ovdje", "Drugo"];
+/* Gumb "Podijeli": na mobitelu izbornik sustava (WhatsApp, Viber, Instagram…), na računalu mali izbornik. */
+function shareBtn(path, naslov) {
+  const url = new URL(path, location.origin).href, text = naslov + " – BisStage";
+  const wrap = h("span", { class: "share" });
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(url); toast("Poveznica je kopirana"); }
+    catch { prompt("Kopiraj poveznicu:", url); }
+  };
+  let menu = null;
+  const close = () => { menu?.remove(); menu = null; document.removeEventListener("click", outside, true); };
+  const outside = e => { if (!wrap.contains(e.target)) close(); };
+  const btn = h("button", { class: "btn small quiet", type: "button", "aria-haspopup": "true", onclick: async () => {
+    if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+      try { await navigator.share({ title: text, url }); } catch { /* odustao */ }
+      return;
+    }
+    if (menu) return close();
+    const a = (label, href) => h("a", { href, target: "_blank", rel: "noopener", onclick: close }, label);
+    menu = h("div", { class: "share-menu", role: "menu" },
+      a("WhatsApp", "https://wa.me/?text=" + encodeURIComponent(text + " " + url)),
+      a("Viber", "viber://forward?text=" + encodeURIComponent(text + " " + url)),
+      a("Facebook", "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(url)),
+      h("button", { type: "button", onclick: () => { close(); copy(); } }, "Kopiraj poveznicu"));
+    wrap.append(menu);
+    setTimeout(() => document.addEventListener("click", outside, true));
+  } }, svgIcon('<path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/>'), "Podijeli");
+  wrap.prepend(btn);
+  return wrap;
+}
+
 function reportBtn(vrsta, item, poveznica, naslov) {
   if (me && item.autor === me.id) return null;
   return h("button", { class: "btn small quiet report", type: "button", onclick: () => {
@@ -867,7 +897,7 @@ function jobBody(o) {
     ...featureBtns("poslovi", o),
     canEdit(o) ? h("button", { class: "btn small quiet", type: "button", onclick: () => posaoForm(o) }, "Uredi") : null,
     delBtn(o, () => q(sb.from("poslovi").delete().eq("id", o.id))),
-    reportBtn("posao", o, "/posao/" + o.id, o.naslov))];
+    shareBtn("/posao/" + o.id, o.naslov), reportBtn("posao", o, "/posao/" + o.id, o.naslov))];
 }
 
 /* ------------------------------------------------------------------ */
@@ -994,7 +1024,7 @@ const views = {
           h("div", { class: "actions" },
             canEdit(e) ? h("button", { class: "btn small quiet", type: "button", onclick: () => eventForm(e) }, "Uredi") : null,
             delBtn(e, async () => { await removeSlike(e.plakat ? [e.plakat] : []); await q(sb.from("dogadaji").delete().eq("id", e.id)); go("/dogadaji"); }),
-            reportBtn("dogadaj", e, "/dogadaj/" + e.id, e.naziv)))));
+            shareBtn("/dogadaj/" + e.id, e.naziv), reportBtn("dogadaj", e, "/dogadaj/" + e.id, e.naziv)))));
   },
 
   async oglasi(_, alive) {
@@ -1099,7 +1129,7 @@ const views = {
         authorLink(t.autor), h("span", {}, date(t.created_at))]),
       h("article", { class: "post" }, h("p", { class: "prose" }, t.tekst), h("div", { class: "actions" },
         canMove ? h("button", { class: "btn small quiet", type: "button", onclick: move }, "Premjesti") : null,
-        delBtn(t, async () => { await removeSlike(rs.flatMap(r => r.slike || [])); await q(sb.from("teme").delete().eq("id", t.id)); go("/forum"); }), reportBtn("tema", t, "/tema/" + t.id, t.naslov))));
+        delBtn(t, async () => { await removeSlike(rs.flatMap(r => r.slike || [])); await q(sb.from("teme").delete().eq("id", t.id)); go("/forum"); }), shareBtn("/tema/" + t.id, t.naslov), reportBtn("tema", t, "/tema/" + t.id, t.naslov))));
     let form;
     const slikeOK = await hasColumn("odgovori", "slike");
     if (session) {
@@ -1231,7 +1261,7 @@ const views = {
               if (!r.length) throw new UserError("Ne možeš mijenjati ovu opremu.");
             } catch (e) { if (e?.code === "23505") throw new UserError("Oprema s tim nazivom već postoji. Pronađi je na popisu."); throw e; }
           } }) }, "Uredi") : null,
-        delBtn(g, async () => { await removeSlike(g.slika ? [g.slika] : []); await q(sb.from("oprema").delete().eq("id", g.id)); go("/ocjene"); }), reportBtn("oprema", g, "/oprema/" + g.id, g.naziv))));
+        delBtn(g, async () => { await removeSlike(g.slika ? [g.slika] : []); await q(sb.from("oprema").delete().eq("id", g.id)); go("/ocjene"); }), shareBtn("/oprema/" + g.id, g.naziv + " – ocjene"), reportBtn("oprema", g, "/oprema/" + g.id, g.naziv))));
     list.replaceChildren(h("h2", {}, "Iskustva korisnika"),
       ...(rs.length ? rs.map(r => h("article", { class: "post" },
         h("div", { class: "meta" }, authorLink(r.autor), h("span", {}, date(r.created_at)), ...CRIT.map(([k, l]) => h("span", {}, `${l} ${r[k]}/5`))),
