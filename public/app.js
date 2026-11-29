@@ -58,7 +58,7 @@ let sb = null;
 let session = null;
 let me = null; // { id, ime, admin }
 let navToken = 0;
-const filters = { dogadaji: { q: "", vrsta: "", drzava: "" }, prijave: { tab: "otvorene" }, mojeObjave: { tab: "oglasi" }, oglasi: { q: "", cat: "", drzava: "" }, poslovi: { q: "", vrsta: "", drzava: "" }, forum: { q: "", kat: "", pod: "" }, ocjene: { q: "", kat: "" }, glazbenici: { q: "", vrsta: "", instrument: "", zanr: "", drzava: "", dostupno: "" } };
+const filters = { dogadaji: { q: "", vrsta: "", drzava: "" }, prijave: { tab: "otvorene" }, mojeObjave: { tab: "oglasi" }, oglasi: { q: "", cat: "", drzava: "" }, poslovi: { q: "", vrsta: "", drzava: "" }, forum: { q: "", kat: "", pod: "" }, ocjene: { q: "", kat: "" }, glazbenici: { q: "", vrsta: "", instrument: [], zanr: [], drzava: "", dostupno: [] } };
 const open = new Set();
 const nameCache = new Map();
 const avatarCache = new Map();
@@ -427,6 +427,25 @@ function search(id, label, st, ph) {
 function pick(id, label, st, key, opts) {
   return h("label", { class: "field", for: id }, label, h("select", { id, onchange: e => { st[key] = e.target.value; redraw(); } },
     h("option", { value: "" }, "Sve"), opts.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o]; return h("option", { value: v, selected: st[key] === v }, l); })));
+}
+// Filtar s višestrukim izborom (padajući okvir s oznakama). Prikazuje se ono što ima bar jednu od označenih stavki.
+function multiPick(id, label, st, key, opts) {
+  const sum = h("summary", { class: "multi-sum" });
+  const show = () => { const n = st[key].length; sum.textContent = !n ? "Sve" : n === 1 ? st[key][0] : n === 2 ? st[key].join(", ") : `${n} odabrana`; };
+  const boxes = opts.map(o => h("label", { class: "check-chip" }, h("input", { type: "checkbox", value: o, checked: st[key].includes(o), onchange: e => {
+    st[key] = e.target.checked ? [...st[key], o] : st[key].filter(x => x !== o); show(); redraw();
+  } }), h("span", {}, o)));
+  const clear = h("button", { type: "button", class: "btn small quiet", onclick: () => { st[key] = []; boxes.forEach(b => b.firstChild.checked = false); show(); redraw(); } }, "Poništi");
+  const d = h("details", { class: "multi", id }, sum, h("div", { class: "multi-pop" }, h("div", { class: "check-chips" }, boxes), clear));
+  d.addEventListener("toggle", () => {
+    if (!d.open) return;
+    const pop = d.querySelector(".multi-pop"); pop.style.left = ""; pop.style.right = "";
+    if (pop.getBoundingClientRect().right > innerWidth - 8) { pop.style.left = "auto"; pop.style.right = "0"; }
+    const out = e => { if (!d.contains(e.target)) { d.open = false; document.removeEventListener("click", out, true); } };
+    setTimeout(() => document.addEventListener("click", out, true));
+  });
+  show();
+  return h("div", { class: "field" }, h("span", { class: "multi-l" }, label), d);
 }
 function contact(o) {
   if (!session) return h("div", { class: "contact" }, h("a", { href: "/prijava", onclick: () => { try { sessionStorage.setItem("povratak", location.pathname); } catch {} } }, "Prijavi se"), " da vidiš kontakt.");
@@ -1357,13 +1376,14 @@ const views = {
     $("main").replaceChildren(
       pageHead("Glazbenici i bendovi", "Imenik glazbenika, solo izvođača i bendova iz regije. Nađi zamjenu, člana benda, bend za svadbu ili učitelja.", add),
       h("div", { class: "tools muz-tools" }, search("q-muz", "Pretraži", st, "ime, grad, repertoar…"), pick("v-muz", "Tko", st, "vrsta", IZV_OPTS),
-        pick("i-muz", "Instrument", st, "instrument", INSTRUMENTI), pick("z-muz", "Žanr", st, "zanr", ZANROVI),
-        pick("a-muz", "Dostupan za", st, "dostupno", DOSTUPNO), pick("d-muz", "Država", st, "drzava", COUNTRIES)),
+        multiPick("i-muz", "Instrumenti", st, "instrument", INSTRUMENTI), multiPick("z-muz", "Žanrovi", st, "zanr", ZANROVI),
+        multiPick("a-muz", "Dostupan za", st, "dostupno", DOSTUPNO), pick("d-muz", "Država", st, "drzava", COUNTRIES)),
       list);
     const rows = await q(sb.from("izvodaci").select(IZV_JAVNO).order("updated_at", { ascending: false }).limit(LIMIT));
     if (!alive()) return;
-    redraw = () => fill(list, rows.filter(o => (!st.vrsta || o.vrsta === st.vrsta) && (!st.instrument || o.instrumenti.includes(st.instrument))
-        && (!st.zanr || o.zanrovi.includes(st.zanr)) && (!st.dostupno || dostupnoOf(o).includes(st.dostupno)) && (!st.drzava || o.drzava === st.drzava)
+    const any = (sel, have) => !sel.length || sel.some(x => have.includes(x));
+    redraw = () => fill(list, rows.filter(o => (!st.vrsta || o.vrsta === st.vrsta) && any(st.instrument, o.instrumenti)
+        && any(st.zanr, o.zanrovi) && any(st.dostupno, dostupnoOf(o)) && (!st.drzava || o.drzava === st.drzava)
         && hit(st.q, o.naziv, o.opis, o.grad, o.instrumenti.join(" "), o.zanrovi.join(" "))).map(muzCard),
       rows.length ? emptyBox("Nema takvih profila", "Promijeni pretragu ili filtre.") : emptyBox("Imenik je još prazan", "Budi prvi: dodaj svoj profil ili profil svog benda."));
     redraw();
