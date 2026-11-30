@@ -556,3 +556,9 @@ fieldset.field.checks legend { padding: 0; margin-bottom: 8px; font-weight: 600;
 div.field:has(> .multi) { display: grid; gap: 4px; font-size: .85rem; font-weight: 600; color: var(--muted); min-width: 0; }
 .multi-sum { font-size: 1rem; font-weight: 400; color: var(--fg); }
 .multi-pop .check-chip span { font-weight: 500; color: var(--fg); }
+
+/* Mogući duplikati događaja */
+.dup-group { display: flex; flex-direction: column; gap: 8px; }
+.dup-group h2 { font-size: 1.05rem; margin: 10px 0 0; }
+.dup-row { display: flex; flex-direction: column; }
+.dup-meta { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 0 18px 12px; }

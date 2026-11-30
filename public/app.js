@@ -838,6 +838,19 @@ const upcoming = () => {
   const today = dayStart(new Date()).toISOString(), now = new Date().toISOString();
   return sb.from("dogadaji").select("*").or(`pocetak.gte.${today},kraj.gte.${now}`).order("pocetak");
 };
+// Je li to isti događaj? Isti dan, isti grad i slični nazivi ("Napalm Death" = "Napalm Death sa gostima").
+const EV_STOP = new Set(["koncert", "koncerti", "live", "uzivo", "u", "na", "i", "and", "sa", "s", "gostima", "gosti", "the", "tour", "turneja", "show", "nastup", "feat", "ft", "vs", "x", "vecer", "noc", "klub", "klubu", "party", "festival", "2026", "2027", "2028"]);
+const evWords = t => [...new Set(rijeci(t).filter(w => w.length > 1 && !EV_STOP.has(w)))];
+const evDay = t => { const d = new Date(t); return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate(); };
+function sameEvent(a, b) {
+  if (evDay(a.pocetak) !== evDay(b.pocetak)) return false;
+  if (a.grad && b.grad && norm(a.grad).trim() !== norm(b.grad).trim()) return false;
+  const x = evWords(a.naziv), y = evWords(b.naziv);
+  if (!x.length || !y.length) return norm(a.naziv).trim() === norm(b.naziv).trim();
+  const Y = new Set(y), inter = x.filter(w => Y.has(w)).length;
+  return inter / Math.min(x.length, y.length) >= 0.6;
+}
+
 function calLinks(e) {
   const a = new Date(e.pocetak), b = e.kraj ? new Date(e.kraj) : new Date(a.getTime() + 2 * 36e5);
   const z = d => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
@@ -1663,10 +1676,8 @@ const views = {
       const ok = parsed.filter(p => p.row.pocetak);
       if (ok.length) {
         const times = ok.map(p => +new Date(p.row.pocetak));
-        const ex = await q(sb.from("dogadaji").select("naziv,pocetak").gte("pocetak", new Date(Math.min(...times) - 864e5).toISOString()).lte("pocetak", new Date(Math.max(...times) + 864e5).toISOString()).limit(2000));
-        const key = (n, t) => n.trim().toLowerCase() + "|" + new Date(t).toDateString();
-        const have = new Set(ex.map(e => key(e.naziv, e.pocetak)));
-        parsed.forEach(p => { if (p.row.pocetak && have.has(key(p.row.naziv, p.row.pocetak))) p.vec = true; });
+        const ex = await q(sb.from("dogadaji").select("naziv,pocetak,grad").gte("pocetak", new Date(Math.min(...times) - 864e5).toISOString()).lte("pocetak", new Date(Math.max(...times) + 864e5).toISOString()).limit(3000));
+        parsed.forEach(p => { if (!p.row.pocetak) return; const d = ex.find(e => sameEvent(e, p.row)); if (d) p.vec = d.naziv; });
       }
       parsed.forEach(p => { p.odabran = !p.greske.length && !p.vec; });
       draw();
@@ -1700,7 +1711,7 @@ const views = {
           h("tbody", {}, ...parsed.map(p => {
             const cb = h("input", { type: "checkbox", checked: p.odabran, disabled: !!p.greske.length || p.objavljen, "aria-label": "Objavi " + p.row.naziv });
             cb.onchange = () => { p.odabran = cb.checked; draw(); };
-            const st = p.objavljen ? "objavljeno" : p.greske.length ? p.greske.join("; ") : p.vec ? "već postoji isti naziv istog dana" : "spremno";
+            const st = p.objavljen ? "objavljeno" : p.greske.length ? p.greske.join("; ") : p.vec ? `vjerojatno već postoji: ${p.vec}` : "spremno";
             return h("tr", {}, h("td", {}, cb), h("td", {}, h("b", {}, p.row.naziv || "—"), h("br"), h("span", { class: "muted" }, [p.row.vrsta, p.row.izvor].filter(Boolean).join(" · "))),
               h("td", {}, p.row.pocetak ? new Date(p.row.pocetak).toLocaleString("hr-HR", { day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—"),
               h("td", {}, [p.row.mjesto, p.row.grad].filter(Boolean).join(", ")),
@@ -1716,12 +1727,48 @@ const views = {
       h("div", { class: "actions" }, h("button", { class: "btn quiet", type: "button", onclick: () => preview().catch(e => toast(errText(e))) }, "Pregledaj")),
       out);
   },
+  async duplikati(_, alive) {
+    if (!me?.admin) { go("/"); return; }
+    const out = h("div", { class: "stack" }, loading());
+    $("main").replaceChildren(h("a", { class: "back", href: "/kalendari" }, "Natrag na kalendare"),
+      pageHead("Mogući duplikati događaja", "Nadolazeći događaji istog dana, u istom gradu i sa sličnim nazivom. Pogledaj ih i izbriši onaj koji je višak. Ako to nisu duplikati, samo ih ostavi."), out);
+    const rows = await q(upcoming().limit(3000));
+    await loadNames(rows.map(e => e.autor));
+    if (!alive()) return;
+    // grupe: povezani parovi istog dana
+    const byDay = {};
+    rows.forEach(e => (byDay[evDay(e.pocetak)] ||= []).push(e));
+    const groups = [];
+    Object.values(byDay).forEach(list => {
+      const seen = new Set();
+      list.forEach((e, i) => {
+        if (seen.has(e.id)) return;
+        const g = [e];
+        for (let j = i + 1; j < list.length; j++) if (!seen.has(list[j].id) && g.some(x => sameEvent(x, list[j]))) g.push(list[j]);
+        if (g.length > 1) { g.forEach(x => seen.add(x.id)); groups.push(g); }
+      });
+    });
+    const src = e => e.kalendar ? "iz kalendara" : "objavio " + nameOf(e.autor);
+    const draw = () => out.replaceChildren(...(groups.length ? [h("p", { class: "hint" }, `Pronađeno ${plural(groups.length, "skupina", "skupine", "skupina")}.`)].concat(groups.map(g =>
+      h("section", { class: "dup-group" }, h("h2", {}, new Date(g[0].pocetak).toLocaleDateString("hr-HR", { weekday: "long", day: "numeric", month: "long" }) + (g[0].grad ? " · " + g[0].grad : "")),
+        h("div", { class: "rows" }, g.map(e => h("div", { class: "dup-row" }, eventRow(e),
+          h("div", { class: "dup-meta" }, h("span", { class: "hint" }, src(e) + (e.poveznica ? " · " : ""), e.poveznica ? h("a", { href: e.poveznica, target: "_blank", rel: "noopener" }, "izvor") : null),
+            h("button", { class: "btn small danger", type: "button", onclick: async ev => {
+              if (!confirm(`Izbrisati "${e.naziv}"?`)) return;
+              ev.target.disabled = true;
+              try { await removeSlike(e.plakat ? [e.plakat] : []); await q(sb.from("dogadaji").delete().eq("id", e.id)); toast("Izbrisano");
+                g.splice(g.indexOf(e), 1); if (g.length < 2) groups.splice(groups.indexOf(g), 1); draw(); }
+              catch (x) { toast(errText(x)); ev.target.disabled = false; }
+            } }, "Izbriši")))))))) : [emptyBox("Nema mogućih duplikata", "Svi nadolazeći događaji su različiti.")]));
+    draw();
+  },
+
   async kalendari(_, alive) {
     if (!me?.admin) { go("/"); return; }
     const list = h("div", { class: "stack" }, loading());
     $("main").replaceChildren(h("a", { class: "back", href: "/dogadaji" }, "Natrag na događaje"),
       pageHead("Kalendari događaja", "Događaji iz ovih javnih kalendara (Google kalendar, iCal, .ics) automatski se dodaju u Događaje svako jutro. Promjene i otkazivanja u kalendaru prenose se sami.",
-        h("div", { class: "actions" }, h("a", { class: "btn quiet", href: "/uvoz-dogadaja" }, "Uvezi popis"), h("button", { class: "btn", type: "button", onclick: () => calForm() }, "Dodaj kalendar"))),
+        h("div", { class: "actions" }, h("a", { class: "btn quiet", href: "/duplikati" }, "Mogući duplikati"), h("a", { class: "btn quiet", href: "/uvoz-dogadaja" }, "Uvezi popis"), h("button", { class: "btn", type: "button", onclick: () => calForm() }, "Dodaj kalendar"))),
       list);
     const rows = await q(sb.from("kalendari").select("*").order("created_at"));
     if (!alive()) return;
@@ -1872,7 +1919,7 @@ const views = {
       avatarEditor(),
       h("label", { class: "check", for: "r-obavijesti" }, notif, h("span", {}, "Pošalji mi e-poruku kad netko odgovori na moju temu na forumu")),
       h("label", { class: "check", for: "r-pretrage" }, notifS, h("span", {}, "Pošalji mi e-poruku kad se pojavi novi oglas za moje spremljene pretrage")),
-      me?.admin ? h("p", {}, h("span", { class: "tag" }, "Administrator"), " Možeš brisati sve objave. ", h("a", { href: "/prijave" }, reportCount ? `Otvorene prijave: ${reportCount}` : "Pregled prijava"), " · ", h("a", { href: "/kalendari" }, "Kalendari događaja"), " · ", h("a", { href: "/statistika" }, "Statistika")) : null,
+      me?.admin ? h("p", {}, h("span", { class: "tag" }, "Administrator"), " Možeš brisati sve objave. ", h("a", { href: "/prijave" }, reportCount ? `Otvorene prijave: ${reportCount}` : "Pregled prijava"), " · ", h("a", { href: "/kalendari" }, "Kalendari događaja"), " · ", h("a", { href: "/duplikati" }, "Duplikati događaja"), " · ", h("a", { href: "/statistika" }, "Statistika")) : null,
       h("div", { class: "actions" },
         h("a", { class: "btn quiet", href: "/korisnik/" + uid() }, "Moj javni profil"),
         h("a", { class: "btn quiet", href: "/zaboravljena-lozinka" }, "Promijeni lozinku"),
@@ -2040,7 +2087,7 @@ function authPage(title, text, fields, submitLabel, run, links = [], google = tr
 /* ------------------------------------------------------------------ */
 /* Usmjeravanje i pokretanje                                           */
 /* ------------------------------------------------------------------ */
-const NAV_OF = { prostor: "prostori", glazbenik: "glazbenici", dogadaj: "dogadaji", tema: "forum", oprema: "ocjene", oglas: "oglasi", posao: "poslovi", prijava: "account", registracija: "account", racun: "account", prijave: "account", kalendari: "dogadaji", statistika: "account", "uvoz-dogadaja": "dogadaji", "uvoz-opreme": "ocjene" };
+const NAV_OF = { prostor: "prostori", glazbenik: "glazbenici", dogadaj: "dogadaji", tema: "forum", oprema: "ocjene", oglas: "oglasi", posao: "poslovi", prijava: "account", registracija: "account", racun: "account", prijave: "account", kalendari: "dogadaji", statistika: "account", "uvoz-dogadaja": "dogadaji", duplikati: "dogadaji", "uvoz-opreme": "ocjene" };
 
 const TITLE = "BisStage – oglasnik instrumenata, poslovi za glazbenike i forum";
 function setTitle(t) { document.title = t ? `${t} – BisStage` : TITLE; }
