@@ -562,3 +562,18 @@ div.field:has(> .multi) { display: grid; gap: 4px; font-size: .85rem; font-weigh
 .dup-group h2 { font-size: 1.05rem; margin: 10px 0 0; }
 .dup-row { display: flex; flex-direction: column; }
 .dup-meta { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 0 18px 12px; }
+
+/* Stranica događaja: još događaja i "što još ima" */
+.more-events { margin-top: 28px; }
+.more-events:empty { display: none; }
+.more-events h2, .discover h2 { margin: 0; }
+.more-events > .btn { align-self: flex-start; }
+.discover { margin-top: 28px; padding: 22px; border-radius: var(--r, 18px); background: var(--accent-soft); display: flex; flex-direction: column; gap: 14px; }
+.discover h2 { font-size: 1.15rem; }
+.discover-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 900px) { .discover-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 420px) { .discover-grid { grid-template-columns: 1fr; } }
+.discover-card { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: var(--r-sm, 12px); background: var(--surface); border: 1px solid var(--rule); color: var(--fg); text-decoration: none; }
+.discover-card:hover { border-color: var(--accent); }
+.discover-card small { color: var(--muted); }
+.discover-ico { font-size: 1.4rem; }

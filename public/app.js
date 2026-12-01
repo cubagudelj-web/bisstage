@@ -834,6 +834,15 @@ const dateTile = e => { const a = new Date(e.pocetak); return h("span", { class:
 const eventRow = e => h("a", { class: "row event", href: "/dogadaj/" + e.id }, dateTile(e), h("h3", {}, e.naziv),
   h("div", { class: "value" }, e.ulaz || ""),
   h("div", { class: "meta" }, h("span", { class: "tag" }, e.vrsta), e.cijeli_dan ? null : h("span", {}, hm(new Date(e.pocetak))), h("span", {}, e.mjesto), h("span", {}, place(e))));
+const drzavaLok = d => ({ "Hrvatska": "u Hrvatskoj", "Slovenija": "u Sloveniji", "Bosna i Hercegovina": "u Bosni i Hercegovini", "Srbija": "u Srbiji", "Crna Gora": "u Crnoj Gori", "Sjeverna Makedonija": "u Sjevernoj Makedoniji" })[d] || "u " + d;
+// Mali okvir za posjetitelje koji su došli izravno na jedan događaj (npr. s Googlea): što još ima na BisStageu.
+const discover = () => h("section", { class: "discover" },
+  h("h2", {}, "Glazbenik si? Na BisStageu još možeš:"),
+  h("div", { class: "discover-grid" },
+    h("a", { class: "discover-card", href: "/glazbenici" }, h("span", { class: "discover-ico", "aria-hidden": "true" }, "🎸"), h("b", {}, "Dodati svoj profil ili profil benda"), h("small", {}, "Nađi bend, zamjenu ili svirku")),
+    h("a", { class: "discover-card", href: "/oglasi" }, h("span", { class: "discover-ico", "aria-hidden": "true" }, "🏷️"), h("b", {}, "Prodati ili kupiti opremu"), h("small", {}, "Oglas je besplatan, do 7 slika")),
+    h("a", { class: "discover-card", href: "/ocjene" }, h("span", { class: "discover-ico", "aria-hidden": "true" }, "⭐"), h("b", {}, "Pročitati ocjene opreme"), h("small", {}, "Iskustva prije kupnje")),
+    h("a", { class: "discover-card", href: "/forum" }, h("span", { class: "discover-ico", "aria-hidden": "true" }, "💬"), h("b", {}, "Pitati na forumu"), h("small", {}, "Savjeti o opremi i svirkama"))));
 const upcoming = () => {
   const today = dayStart(new Date()).toISOString(), now = new Date().toISOString();
   return sb.from("dogadaji").select("*").or(`pocetak.gte.${today},kraj.gte.${now}`).order("pocetak");
@@ -1156,6 +1165,7 @@ const views = {
     setTitle(e.naziv);
     const endOf = e.kraj ? new Date(e.kraj) : new Date(dayStart(new Date(e.pocetak)).getTime() + 864e5);
     const past = endOf < new Date();
+    const more = h("section", { class: "stack more-events" });
     $("main").replaceChildren(h("a", { class: "back", href: "/dogadaji" }, "Natrag na događaje"),
       h("div", { class: "event-page" },
         e.plakat ? h("button", { type: "button", class: "thumb-btn poster", "aria-label": "Povećaj plakat", onclick: () => openGallery([e.plakat], 0, e.naziv) }, h("img", { src: imgUrl(e.plakat), alt: "Plakat: " + e.naziv }))
@@ -1177,7 +1187,18 @@ const views = {
           h("div", { class: "actions" },
             canEdit(e) ? h("button", { class: "btn small quiet", type: "button", onclick: () => eventForm(e) }, "Uredi") : null,
             delBtn(e, async () => { await removeSlike(e.plakat ? [e.plakat] : []); await q(sb.from("dogadaji").delete().eq("id", e.id)); go("/dogadaji"); }),
-            shareBtn("/dogadaj/" + e.id, e.naziv), reportBtn("dogadaj", e, "/dogadaj/" + e.id, e.naziv)))));
+            shareBtn("/dogadaj/" + e.id, e.naziv), reportBtn("dogadaj", e, "/dogadaj/" + e.id, e.naziv)))),
+      more, discover());
+    // Još događaja u istom gradu (ili državi, ako ih u gradu nema dovoljno)
+    try {
+      const other = list => list.filter(x => x.id !== e.id).slice(0, 4);
+      let rel = e.grad ? other(await q(upcoming().eq("grad", e.grad).limit(5))) : [];
+      let where = e.grad ? "u gradu " + e.grad : "";
+      if (rel.length < 2 && e.drzava) { rel = other(await q(upcoming().eq("drzava", e.drzava).limit(5))); where = drzavaLok(e.drzava); }
+      if (!alive() || !rel.length) return;
+      more.replaceChildren(h("h2", {}, "Još događaja " + where), h("div", { class: "rows" }, rel.map(eventRow)),
+        h("div", {}, h("a", { class: "btn quiet", href: "/dogadaji" }, "Svi događaji")));
+    } catch { /* bez preporuka */ }
   },
 
   async oglasi(_, alive) {
