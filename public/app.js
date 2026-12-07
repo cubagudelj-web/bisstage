@@ -2110,7 +2110,16 @@ function authPage(title, text, fields, submitLabel, run, links = [], google = tr
 /* ------------------------------------------------------------------ */
 const NAV_OF = { prostor: "prostori", glazbenik: "glazbenici", dogadaj: "dogadaji", tema: "forum", oprema: "ocjene", oglas: "oglasi", posao: "poslovi", prijava: "account", registracija: "account", racun: "account", prijave: "account", kalendari: "dogadaji", statistika: "account", "uvoz-dogadaja": "dogadaji", duplikati: "dogadaji", "uvoz-opreme": "ocjene" };
 
-const TITLE = "BisStage – oglasnik instrumenata, poslovi za glazbenike i forum";
+const TITLE = "BisStage – glazbeni oglasnik, koncerti, glazbenici i forum";
+const SECTION_TITLE = {
+  oglasi: "Glazbeni oglasnik – rabljeni i novi instrumenti i oprema | BisStage",
+  dogadaji: "Koncerti i glazbeni događaji u Hrvatskoj i regiji | BisStage",
+  glazbenici: "Glazbenici i bendovi za svadbe, svirke i zamjene | BisStage",
+  prostori: "Prostori za probe, studiji, servisi i glazbene škole | BisStage",
+  poslovi: "Poslovi za glazbenike – svirke, angažmani i bendovi | BisStage",
+  forum: "Glazbeni forum – pitanja i iskustva glazbenika | BisStage",
+  ocjene: "Ocjene glazbene opreme – gitare, pojačala, pedale i mikrofoni | BisStage",
+};
 function setTitle(t) { document.title = t ? `${t} – BisStage` : TITLE; }
 
 function go(path) {
@@ -2137,6 +2146,7 @@ async function route(keepScroll) {
   redraw = () => {};
   if (!keepScroll) open.clear(); // prelaskom na drugi dio stranice otvoreni oglasi se zatvaraju
   setTitle(null);
+  if (SECTION_TITLE[name]) document.title = SECTION_TITLE[name];
   if (name !== "pocetna") $("hero").replaceChildren();
   $("top").classList.remove("open"); $("menu-btn").setAttribute("aria-expanded", "false");
   const navName = NAV_OF[name] || name;
