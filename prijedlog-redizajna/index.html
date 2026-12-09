@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BisStage, prijedlog naslovnice</title>
+<style>
+@font-face { font-family: "Big Shoulders"; src: url("fonts/big-shoulders-latin-ext.woff2") format("woff2"); font-weight: 600 900; font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Big Shoulders"; src: url("fonts/big-shoulders-latin.woff2") format("woff2"); font-weight: 600 900; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Instrument Sans"; src: url("fonts/instrument-sans.woff") format("woff"); font-weight: 400 600; font-display: swap; }
+
+:root {
+  --pult: #eceeea;      /* podloga: lice miksete */
+  --panel: #ffffff;
+  --tinta: #1b1d33;     /* flomaster */
+  --siva: #585b70;
+  --crta: #d3d6d0;
+  --signal: #2f35d8;    /* BisStage indigo: poveznice, upaljene LED */
+  --signal-mek: #e2e3fb;
+  --traka: #e9ddb5;     /* papirnata traka */
+  --jantar: #f5a524;    /* vršna LED */
+  --led-off: #d9dbd6;
+  --display: "Big Shoulders", "Arial Narrow", sans-serif;
+  --body: "Instrument Sans", "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --pult: #16172a; --panel: #1e2036; --tinta: #eef0f8; --siva: #a5a8c2; --crta: #32344f;
+  --signal: #9ea3ff; --signal-mek: #2a2c55; --traka: #d8cb9f; --led-off: #2b2d47;
+  color-scheme: dark;
+} }
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--pult); color: var(--tinta); font: 400 16px/1.55 var(--body); }
+a { color: var(--signal); }
+h1, h2, h3, p { margin: 0; }
+:focus-visible { outline: 3px solid var(--signal); outline-offset: 3px; }
+.wrap { max-width: 1180px; margin-inline: auto; padding-inline: 20px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* zaglavlje */
+.top { border-bottom: 1px solid var(--crta); background: var(--pult); position: sticky; top: 0; z-index: 2; }
+.top .wrap { display: flex; align-items: center; gap: 8px 28px; padding-block: 12px; flex-wrap: wrap; }
+.brand { font: 900 1.9rem/1 var(--display); color: var(--tinta); text-decoration: none; letter-spacing: .005em; }
+.nav { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-left: auto; }
+.nav a { color: var(--tinta); text-decoration: none; font-weight: 500; font-size: .95rem; padding: 4px 0; border-bottom: 2px solid transparent; }
+.nav a:hover { border-bottom-color: var(--signal); }
+.login { font-weight: 600; font-size: .95rem; color: var(--tinta); text-decoration: none; border: 1.5px solid var(--tinta); border-radius: 4px; padding: 6px 14px; }
+.login:hover { background: var(--tinta); color: var(--pult); }
+
+/* uvod */
+.intro { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 32px 56px; align-items: end; padding-block: 56px 44px; }
+.intro h1 { font: 900 clamp(2.9rem, 6.4vw, 5.4rem)/.96 var(--display); letter-spacing: -.005em; }
+.intro h1 span { display: block; }
+.intro .lead { color: var(--siva); font-size: 1.12rem; max-width: 30em; margin-bottom: 20px; }
+.search { display: flex; gap: 8px; }
+.search input { flex: 1; min-width: 0; font: 400 1.05rem/1.3 var(--body); color: var(--tinta); background: var(--panel); border: 1.5px solid var(--tinta); border-radius: 4px; padding: 13px 14px; }
+.search input::placeholder { color: var(--siva); }
+.btn { font: 600 1rem/1.2 var(--body); border-radius: 4px; padding: 13px 18px; cursor: pointer; text-decoration: none; display: inline-block; border: 1.5px solid var(--signal); background: var(--signal); color: #fff; white-space: nowrap; }
+.btn:hover { filter: brightness(1.12); }
+.btn.quiet { background: transparent; color: var(--tinta); border-color: transparent; padding-inline: 0; text-decoration: underline; text-underline-offset: 3px; }
+.actions { display: flex; gap: 20px; align-items: center; margin-top: 14px; color: var(--siva); font-size: .95rem; }
+
+/* konzola: svaki kanal je dio stranice, LED-metar je broj novih objava u 7 dana */
+.desk { background: var(--panel); border: 1px solid var(--crta); border-radius: 10px; padding: 22px 22px 18px; }
+.desk-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.desk-head h2 { font: 800 1.6rem/1.1 var(--display); }
+.desk-head p { color: var(--siva); font-size: .92rem; }
+.channels { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.ch { --lit: 0; display: grid; grid-template-rows: auto auto auto 1fr; gap: 12px; padding: 4px 14px 6px; color: inherit; text-decoration: none; border-left: 1px solid var(--crta); min-width: 0; }
+.ch:first-child { border-left: 0; padding-left: 2px; }
+.tape { justify-self: start; background: var(--traka); color: #2a2412; font: 800 1.05rem/1 var(--display); text-transform: uppercase; letter-spacing: .03em; padding: 7px 9px 6px; transform: rotate(-1.6deg); max-width: 100%; overflow-wrap: anywhere; }
+.ch:nth-child(even) .tape { transform: rotate(1.2deg); }
+.meter { display: grid; grid-template-rows: repeat(12, 1fr); gap: 3px; width: 22px; height: 168px; }
+.meter i { background: var(--led-off); border-radius: 1.5px; }
+.meter i.on { background: var(--signal); }
+.meter i.on.peak { background: var(--jantar); }
+.count { font: 800 2.1rem/1 var(--display); font-variant-numeric: tabular-nums; }
+.count small { display: block; font: 500 .85rem/1.3 var(--body); color: var(--siva); margin-top: 4px; }
+.what { font-size: .88rem; color: var(--siva); line-height: 1.4; }
+.ch:hover .tape { background: var(--jantar); }
+.ch:hover .count { color: var(--signal); }
+
+/* uključivanje metara: jedan prolaz signala slijeva nadesno, samo pri učitavanju */
+@media (prefers-reduced-motion: no-preference) {
+  .meter i.on { animation: led .5s steps(1, end) both; animation-delay: calc(var(--c) * 70ms + var(--s) * 28ms); }
+  @keyframes led { from { background: var(--led-off); } }
+}
+
+/* sadržaj */
+.cols { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 40px 56px; padding-block: 48px 64px; }
+.block h2 { font: 800 1.9rem/1 var(--display); display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-bottom: 10px; border-bottom: 2px solid var(--tinta); }
+.block h2 a { font: 600 .92rem/1 var(--body); }
+.block + .block { margin-top: 40px; }
+.list { list-style: none; margin: 0; padding: 0; }
+.list li + li { border-top: 1px solid var(--crta); }
+.list a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; padding: 13px 0; color: inherit; text-decoration: none; }
+.list a:hover b { color: var(--signal); text-decoration: underline; }
+.list b { font-weight: 600; font-size: 1.04rem; overflow-wrap: anywhere; }
+.list span { color: var(--siva); font-size: .88rem; grid-column: 1; }
+.price { grid-column: 2; grid-row: 1 / span 2; align-self: center; font: 800 1.45rem/1 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.price.ask { font: 600 .9rem/1 var(--body); color: var(--siva); }
+
+.gigs a { grid-template-columns: 58px minmax(0, 1fr); align-items: center; }
+.date { grid-row: 1 / span 2; text-align: center; border: 1.5px solid var(--tinta); border-radius: 4px; padding: 5px 0 6px; }
+.date strong { display: block; font: 900 1.7rem/1 var(--display); font-variant-numeric: tabular-nums; }
+.date em { font-style: normal; font-size: .78rem; font-weight: 600; color: var(--siva); }
+.gigs b, .gigs span { grid-column: 2; }
+.gigs .date { grid-column: 1; color: var(--tinta); }
+.gigs .date em { grid-column: auto; }
+
+footer { border-top: 1px solid var(--crta); padding-block: 22px 40px; color: var(--siva); font-size: .88rem; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
+
+@media (max-width: 900px) {
+  .intro { grid-template-columns: minmax(0, 1fr); padding-block: 32px 28px; align-items: start; }
+  .cols { grid-template-columns: minmax(0, 1fr); }
+  .channels { grid-template-columns: minmax(0, 1fr); }
+  .ch { grid-template-columns: 9.5em minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center; gap: 4px 14px; border-left: 0; border-top: 1px solid var(--crta); padding: 14px 0; }
+  .ch:first-child { border-top: 0; padding-top: 4px; }
+  .ch .tape { grid-row: 1 / span 2; }
+  .meter { grid-template-rows: none; grid-template-columns: repeat(12, 1fr); width: 100%; height: 12px; }
+  .count { grid-column: 3; grid-row: 1 / span 2; font-size: 1.7rem; text-align: right; }
+  .count small { font-size: .75rem; }
+  .what { grid-column: 2; grid-row: 2; font-size: .82rem; }
+  .meter { grid-column: 2; grid-row: 1; }
+}
+@media (max-width: 560px) {
+  .nav { order: 3; width: 100%; margin-left: 0; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 4px; }
+  .nav a { white-space: nowrap; }
+  .login { margin-left: auto; }
+  .desk { padding: 16px 14px 10px; border-radius: 8px; }
+  .ch { grid-template-columns: 7.6em minmax(0, 1fr) auto; }
+  .tape { font-size: .92rem; }
+  .search { flex-direction: column; }
+  .ch .what { display: none; }
+  .ch { grid-template-rows: auto; }
+  .ch .tape, .ch .count { grid-row: 1; }
+}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="#">BisStage</a>
+  <nav class="nav" aria-label="Glavni izbornik">
+    <a href="#">Oglasnik</a><a href="#">Burza poslova</a><a href="#">Glazbenici</a><a href="#">Forum</a><a href="#">Ocjene opreme</a><a href="#">Događaji</a><a href="#">Prostori i usluge</a>
+  </nav>
+  <a class="login" href="#">Prijava</a>
+</div></header>
+
+<main>
+  <section class="wrap intro">
+    <h1><span>Prodaj pojačalo.</span><span>Nađi bubnjara.</span><span>Saznaj gdje se svira.</span></h1>
+    <div>
+      <p class="lead">Besplatni oglasnik, poslovi, forum i koncerti za glazbenike iz Hrvatske i regije.</p>
+      <form class="search" role="search" onsubmit="return false">
+        <label class="sr-only" for="q">Pretraži oglase</label>
+        <input id="q" type="search" placeholder="Fender, pianino, Split…" autocomplete="off">
+        <button class="btn" type="submit">Traži oglase</button>
+      </form>
+      <div class="actions"><a class="btn quiet" href="#">Objavi oglas</a><span>Objava je besplatna i traje 60 dana.</span></div>
+    </div>
+  </section>
+
+  <section class="wrap" aria-labelledby="desk-h">
+    <div class="desk">
+      <div class="desk-head">
+        <h2 id="desk-h">Ovaj tjedan na BisStageu</h2>
+        <p>Svaki metar pokazuje koliko je novog objavljeno u zadnjih 7 dana.</p>
+      </div>
+      <div class="channels" id="channels"></div>
+    </div>
+  </section>
+
+  <div class="wrap cols">
+    <div>
+      <section class="block">
+        <h2>Novi oglasi <a href="#">Svi oglasi</a></h2>
+        <ul class="list">
+          <li><a href="#"><b>Fender Hot Rod Deluxe IV, kao nov</b><span>Pojačala, Zagreb, danas</span><em class="price">690 €</em></a></li>
+          <li><a href="#"><b>Yamaha U1 pianino, uštiman prošli mjesec</b><span>Klavijature, Rijeka, jučer</span><em class="price">2.400 €</em></a></li>
+          <li><a href="#"><b>Shure SM58, dva komada s kablovima</b><span>Mikrofoni, Osijek, jučer</span><em class="price">140 €</em></a></li>
+          <li><a href="#"><b>Pearl Export, komplet bez činela</b><span>Bubnjevi, Split, prije 2 dana</span><em class="price">450 €</em></a></li>
+          <li><a href="#"><b>Boss RC-30 looper</b><span>Gitarske pedale, Zadar, prije 2 dana</span><em class="price ask">Po dogovoru</em></a></li>
+        </ul>
+      </section>
+      <section class="block">
+        <h2>Na forumu <a href="#">Sve teme</a></h2>
+        <ul class="list">
+          <li><a href="#"><b>Koliko tražiti za svirku na vjenčanju u 2027.?</b><span>Svirke i honorari, 38 odgovora</span></a></li>
+          <li><a href="#"><b>Jeftina zvučna izolacija sobe za probe</b><span>Studio i snimanje, 12 odgovora</span></a></li>
+          <li><a href="#"><b>Iskustva sa servisom pojačala u Zagrebu</b><span>Oprema, 9 odgovora</span></a></li>
+        </ul>
+      </section>
+    </div>
+    <div>
+      <section class="block">
+        <h2>Uskoro <a href="#">Svi događaji</a></h2>
+        <ul class="list gigs">
+          <li><a href="#"><span class="date"><strong>12</strong><em>pro</em></span><b>Jam session u Vinylu</b><span>Zagreb, ulaz slobodan</span></a></li>
+          <li><a href="#"><span class="date"><strong>14</strong><em>pro</em></span><b>Radionica sviranja bas-gitare</b><span>Rijeka, Hartera</span></a></li>
+          <li><a href="#"><span class="date"><strong>19</strong><em>pro</em></span><b>Audicija za puhače, Big band Split</b><span>Split, HNK</span></a></li>
+          <li><a href="#"><span class="date"><strong>27</strong><em>pro</em></span><b>Zimski blues festival</b><span>Osijek, Gradski vrt</span></a></li>
+        </ul>
+      </section>
+      <section class="block">
+        <h2>Traže se <a href="#">Svi poslovi</a></h2>
+        <ul class="list">
+          <li><a href="#"><b>Bubnjar za cover bend, vikendi</b><span>Zagreb, honorar po svirci</span></a></li>
+          <li><a href="#"><b>Zamjena za klavijaturista, 31. 12.</b><span>Pula, doček Nove godine</span></a></li>
+          <li><a href="#"><b>Učitelj gitare u glazbenoj školi</b><span>Varaždin, pola radnog vremena</span></a></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer><div class="wrap"><span>© 2026 BisStage. Zajednica glazbenika iz Hrvatske i regije.</span><span>Prijedlog redizajna. Oglasi, teme i događaji su primjeri.</span></div></footer>
+
+<script>
+// Primjer podataka; na stranici dolaze iz baze (broj objava u zadnjih 7 dana).
+const kanali = [
+  ["Oglasnik", 46, "novih oglasa", "Instrumenti i oprema iz ruke u ruku"],
+  ["Poslovi", 12, "novih poslova", "Svirke, zamjene, poduka"],
+  ["Glazbenici", 8, "novih profila", "Glazbenici i bendovi"],
+  ["Forum", 31, "nova tema", "Pitanja i savjeti"],
+  ["Ocjene", 5, "novih ocjena", "Iskustva prije kupnje"],
+  ["Događaji", 19, "novih događaja", "Koncerti, festivali, radionice"],
+  ["Prostori", 3, "nova mjesta", "Probe, studiji, servisi"],
+];
+const max = Math.max(...kanali.map(k => k[1]));
+document.getElementById("channels").innerHTML = kanali.map(([ime, n, rijec, opis], c) => {
+  const lit = Math.max(1, Math.ceil(n / max * 12));
+  const leds = Array.from({ length: 12 }, (_, i) => {
+    const s = 11 - i; // 0 = najdonja
+    return `<i class="${s < lit ? "on" : ""}${s === 11 ? " peak" : ""}" style="--c:${c};--s:${s}"></i>`;
+  }).join("");
+  return `<a class="ch" href="#"><span class="tape">${ime}</span><span class="meter" aria-hidden="true">${leds}</span>` +
+    `<span class="count">${n}<small>${rijec}</small></span><span class="what">${opis}</span></a>`;
+}).join("");
+// Na mobitelu metar je vodoravan: najdonja LED ide lijevo.
+const flip = () => document.querySelectorAll(".meter").forEach(m => {
+  const want = matchMedia("(max-width: 900px)").matches ? "h" : "v";
+  if (m.dataset.o === want) return;
+  m.replaceChildren(...[...m.children].reverse()); m.dataset.o = want;
+});
+document.querySelectorAll(".meter").forEach(m => m.dataset.o = "v");
+flip(); matchMedia("(max-width: 900px)").addEventListener("change", flip);
+</script>
+</body>
+</html>
