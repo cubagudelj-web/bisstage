@@ -1,11 +1,11 @@
 # Prijedlog redizajna naslovnice
 
-Statični prototip (`index.html`) napravljen prema skillu `frontend-design`. Podaci su primjeri. Nije dio stranice koja se objavljuje (`public/`).
+Šest statičnih prototipa (`1-konzola.html` do `6-izlog.html`, pregled u `index.html`, zajednički primjeri u `podaci.js`) napravljen prema skillu `frontend-design`. Podaci su primjeri. Nije dio stranice koja se objavljuje (`public/`).
 
 ## Tema
 BisStage je mjesto gdje glazbenici iz regije prodaju opremu, traže svirke i ljude, pitaju kolege i prate koncerte. Naslovnica ima jedan posao: u par sekundi odvesti čovjeka tamo gdje želi i pokazati da je zajednica živa.
 
-## Glavna ideja: konzola
+## Prijedlog 1, glavna ideja: konzola
 Umjesto stock fotografije publike, glavni dio naslovnice je mikserska konzola. Svaki dio stranice je kanal: natpis na papirnatoj traci (kako glazbenici označavaju kanale na mikseti) i LED-metar koji pokazuje stvarni broj novih objava u zadnjih 7 dana. Metri se pri učitavanju jednom upale slijeva nadesno; uz smanjeno kretanje ne animiraju se. Na mobitelu su kanali retci s vodoravnim metrom.
 
 ## Boje
