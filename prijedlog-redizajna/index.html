@@ -30,14 +30,17 @@ header p { color: var(--muted); max-width: 46em; margin-top: 10px; font-size: 1.
 .sw { display: inline-flex; gap: 4px; vertical-align: -2px; margin-right: 6px; }
 .sw i { width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(0,0,0,.15); }
 .open { margin-top: 6px; font-weight: 600; }
+.second { margin-top: 28px; } .second h2, .older { font-size: 1.5rem; font-weight: 600; margin-top: 12px; } .second > p { color: var(--muted); max-width: 46em; margin-top: 6px; } .older { margin-top: 48px; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>Šest prijedloga naslovnice za BisStage</h1>
-    <p>Svi prijedlozi imaju isti sadržaj (primjeri oglasa, događaja, tema i poslova) da ih lako usporediš. Razlikuju se po glavnoj ideji, bojama i pismima. Svaki radi na mobitelu i ima tamnu verziju.</p>
+    <h1>Prijedlozi naslovnice za BisStage</h1>
+    <p>Svaki prijedlog radi na mobitelu i ima tamnu verziju. Unutar svake skupine sadržaj je isti da ih lako usporediš.</p>
   </header>
+  <section class="second"><h2>Novo: tri varijante tvoje oglasne ploče</h2><p>Polazište je tvoj dizajn (papiri s trakom, noćni pojas s fotografijom, indigo i ružičasta), prilagođen za računalo. Razlikuju se samo po tome kako su prikazani dijelovi stranice.</p><ul class="grid" id="grid2"></ul></section>
+  <h2 class="older">Prvih šest prijedloga</h2>
   <ul class="grid" id="grid"></ul>
 </div>
 <script>
@@ -50,6 +53,12 @@ header p { color: var(--muted); max-width: 46em; margin-top: 10px; font-size: 1.
     ["5-pozornica", "Tlocrt pozornice", "Tehnički stage plot iz ridera. Bubnjevi, pojačala, klavijature i mikrofon vode u dijelove stranice.", "IBM Plex Sans Condensed + Plex Sans", ["#ffffff", "#142036", "#ff5a1f", "#edf0f5"], "Najozbiljniji; govori jezikom bendova koji sviraju"],
     ["6-izlog", "Izlog", "Izlog glazbene trgovine. Velika tražilica s kategorijama, a novi oglasi vise na užetu kao žute etikete.", "Barlow Condensed + Barlow", ["#ffffff", "#1b1c22", "#ffd23f", "#2f35d8"], "Najpraktičniji; oglasnik je u prvom planu"],
   ];
+  const Q = [
+    ["ploca/a-metri", "A. Metri u plakatu", "Najmanja promjena: red dijelova u plakatu dobiva LED-metre iz Konzole koji pokazuju što je novo u 7 dana."],
+    ["ploca/b-pedale", "B. Pedale", "Plakat ostaje čist, a na dnu noćnog pojasa stoji pedalboard: svaki dio je pedala u boji ploče, lampica svijetli kad ima novog."],
+    ["ploca/c-konzola", "C. Konzola", "Ispod plakata je široki papir s miksetom: natpisi na traci i okomiti LED-metri za pet dijelova stranice."],
+  ];
+  document.getElementById("grid2").innerHTML = Q.map(([f, n, idea]) => `<li><a class="shot" href="${f}.html" aria-label="Otvori ${n}"><img src="${f.replace("/", "/slike/")}.jpg" alt="" loading="lazy" width="800" height="500"></a><div class="body"><h2>${n}</h2><p>${idea}</p><a class="open" href="${f}.html">Otvori varijantu ${n[0]}</a></div></li>`).join("");
   document.getElementById("grid").innerHTML = P.map(([f, n, idea, type, cols, char], i) => `<li>
     <a class="shot" href="${f}.html" aria-label="Otvori prijedlog ${i + 1}: ${n}"><img src="slike/${f}.jpg" alt="" loading="lazy" width="800" height="500"></a>
     <div class="body"><h2><span>${i + 1}.</span> ${n}</h2><p>${idea}</p>

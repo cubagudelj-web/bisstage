@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BisStage, ploča B: pedale</title>
+<meta name="claude:search" content="Varijanta naslovnice glazbenog oglasnika u stilu oglasne ploče s papirima i trakom. Na dnu noćnog pojasa s fotografijom koncerta stoji pedalboard: svaki dio stranice je pedala s lampicom koja svijetli kad ima novog.">
+<link rel="stylesheet" href="ploca.css">
+<style>
+.hero { padding-bottom: 36px; align-items: center; }
+.poster { margin-top: 0; }
+.rig { position: relative; background: #10122f; border-top: 4px solid #2a2e63; padding-block: 22px 26px; }
+.rig .wrap { display: grid; gap: 12px; }
+.pedals { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px; }
+.pedal { --c: #2c3a9e; --fg: #fff; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "knobs led" "name name" "tot tot" "new sw"; align-items: center; gap: 8px 10px; background: var(--c); color: var(--fg); text-decoration: none; border-radius: 10px; padding: 12px 14px 14px;
+  box-shadow: inset 0 -5px 0 rgba(0,0,0,.2), inset 0 2px 0 rgba(255,255,255,.3), 0 6px 0 rgba(0,0,0,.45); transition: transform .08s ease; }
+.pedal:nth-child(2) { --c: #e5336b; } .pedal:nth-child(3) { --c: #f5f5f2; --fg: #1d2140; } .pedal:nth-child(4) { --c: #f2b632; --fg: #2a1f00; } .pedal:nth-child(5) { --c: #4f86e8; }
+.knobs { grid-area: knobs; display: flex; gap: 10px; }
+.knob { width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #5a5d66, #15161b 70%); position: relative; }
+.knob::after { content: ""; position: absolute; left: 50%; top: 3px; width: 2px; height: 7px; margin-left: -1px; background: #fff; transform-origin: 1px 8px; transform: rotate(var(--a, 0deg)); }
+.led { grid-area: led; width: 11px; height: 11px; border-radius: 50%; background: rgba(0,0,0,.35); }
+.led.on { background: #ff3b30; box-shadow: 0 0 10px 3px rgba(255,59,48,.6); }
+.pname { grid-area: name; font-size: 1.35rem; }
+.ptot { grid-area: tot; font-size: .85rem; opacity: .85; }
+.pnew { grid-area: new; font-size: .8rem; font-weight: 600; }
+.sw { grid-area: sw; width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #f4f4f4, #9a9ca3 60%, #5d5f66); }
+.pedal:hover, .pedal:focus-visible { transform: translateY(3px); box-shadow: inset 0 -5px 0 rgba(0,0,0,.2), inset 0 2px 0 rgba(255,255,255,.3), 0 3px 0 rgba(0,0,0,.45); }
+.rig p { color: #b9bcd8; font-size: .85rem; }
+@media (max-width: 900px) { .pedals { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pedal:last-child { grid-column: 1 / -1; } }
+</style>
+</head>
+<body>
+<script src="ploca.js"></script>
+<script>
+{
+  const max = Math.max(...P.dijelovi.map(d => d[2]));
+  const rig = `<div class="rig"><div class="wrap"><nav class="pedals" aria-label="Dijelovi stranice">${P.dijelovi.map(d => {
+    const a = Math.round(-130 + 260 * d[2] / max);
+    return `<a class="pedal" href="#"><span class="knobs" aria-hidden="true"><i class="knob" style="--a:${a}deg"></i><i class="knob" style="--a:${-a / 2}deg"></i></span><span class="led${d[2] ? " on" : ""}" aria-hidden="true"></span>` +
+      `<b class="pname caps">${d[0]}</b><span class="ptot">${d[1]}</span><span class="pnew">${d[2] ? d[2] + " " + d[3] : "Ništa novo"}</span><span class="sw" aria-hidden="true"></span></a>`;
+  }).join("")}</nav><p>Lampica svijetli kad u tom dijelu ima novog u zadnjih 7 dana.</p></div></div>`;
+  document.body.insertAdjacentHTML("afterbegin", P.shell("Varijanta B: pedale. Brojke novog su primjer.", "", rig));
+  P.common();
+}
+</script>
+</body>
+</html>
