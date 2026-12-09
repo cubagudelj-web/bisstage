@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BisStage, ploča A: metri u plakatu</title>
+<meta name="claude:search" content="Varijanta naslovnice glazbenog oglasnika u stilu oglasne ploče s papirima i trakom. Red dijelova stranice u plakatu dobiva LED-metre koji pokazuju koliko je novog u zadnjih 7 dana.">
+<link rel="stylesheet" href="ploca.css">
+<style>
+.secs { list-style: none; margin: 26px 0 0; padding: 16px 0 14px; border-top: 3px solid var(--indigo); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px 18px; }
+.secs a { display: grid; gap: 4px; text-decoration: none; color: inherit; }
+.secs b { color: var(--indigo); font-size: 1.3rem; }
+.secs .tot { color: var(--indigo); font-size: .82rem; }
+.meter { display: grid; grid-template-columns: repeat(12, 1fr); gap: 2px; height: 9px; margin-top: 4px; }
+.meter i { background: var(--led-off); border-radius: 1px; }
+.meter i.on { background: var(--indigo); } .meter i.on.pk { background: var(--roza); }
+.secs .new { font-size: .78rem; color: var(--siva); }
+.secs a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.secs + .region { margin-top: 0; }
+@media (prefers-reduced-motion: no-preference) { .meter i.on { animation: led .45s steps(1, end) both; animation-delay: calc(var(--c) * 90ms + var(--s) * 30ms); } @keyframes led { from { background: var(--led-off); } } }
+@media (max-width: 700px) { .secs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+<script src="ploca.js"></script>
+<script>
+{
+  const max = Math.max(...P.dijelovi.map(d => d[2]));
+  const row = `<ul class="secs" aria-label="Dijelovi stranice">${P.dijelovi.map((d, c) => {
+    const lit = d[2] ? Math.max(1, Math.round(d[2] / max * 12)) : 0;
+    const leds = Array.from({ length: 12 }, (_, s) => `<i class="${s < lit ? "on" : ""}${s === 11 ? " pk" : ""}" style="--c:${c};--s:${s}"></i>`).join("");
+    return `<li><a href="#"><b class="caps">${d[0]}</b><span class="tot">${d[1]}</span><span class="meter" aria-hidden="true">${leds}</span><span class="new">${d[2] ? "+" + d[2] + " u 7 dana" : "ništa novo"}</span></a></li>`;
+  }).join("")}</ul>`;
+  document.body.insertAdjacentHTML("afterbegin", P.shell("Varijanta A: metri u plakatu. Brojke novog su primjer.", row));
+  P.common();
+}
+</script>
+</body>
+</html>

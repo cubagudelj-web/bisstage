@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BisStage, šest prijedloga naslovnice</title>
+<meta name="claude:search" content="Pregled šest prijedloga redizajna naslovnice zajednice glazbenika: konzola, plakat, kazeta, pedale, tlocrt pozornice i izlog. Svaki prijedlog ima sliku, glavnu ideju, boje i pisma te poveznicu na prototip.">
+<style>
+@font-face { font-family: "Instrument Sans"; src: url("fonts/instrument-sans.woff") format("woff"); font-weight: 400 600; font-display: swap; }
+:root { color-scheme: light dark; --bg: light-dark(#f4f5f7, #15161c); --card: light-dark(#ffffff, #1e2028); --ink: light-dark(#1b1d29, #eef0f6); --muted: light-dark(#5b5f70, #a5a9b9); --rule: light-dark(#e1e3e8, #2d3039); --act: light-dark(#2f35d8, #9ea3ff); }
+:root[data-theme=light] { color-scheme: light; } :root[data-theme=dark] { color-scheme: dark; }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.55 "Instrument Sans", Arial, sans-serif; overflow-x: clip; }
+h1, h2, p { margin: 0; }
+a { color: var(--act); }
+:focus-visible { outline: 3px solid var(--act); outline-offset: 3px; }
+.wrap { max-width: 1180px; margin-inline: auto; padding: 40px 20px 64px; }
+header h1 { font-size: clamp(2rem, 4vw, 2.8rem); line-height: 1.08; font-weight: 600; letter-spacing: -.015em; }
+header p { color: var(--muted); max-width: 46em; margin-top: 10px; font-size: 1.05rem; }
+.grid { list-style: none; padding: 0; margin: 32px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 24px; }
+.grid li { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; display: grid; grid-template-rows: auto 1fr; }
+.grid a.shot { display: block; aspect-ratio: 8 / 5; border-bottom: 1px solid var(--rule); }
+.grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.body { padding: 18px 20px 20px; display: grid; gap: 8px; align-content: start; }
+.body h2 { font-size: 1.35rem; font-weight: 600; }
+.body h2 span { color: var(--muted); font-weight: 400; }
+.body p { color: var(--muted); font-size: .95rem; }
+.body dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 4px 0 0; font-size: .9rem; }
+.body dt { color: var(--muted); } .body dd { margin: 0; }
+.sw { display: inline-flex; gap: 4px; vertical-align: -2px; margin-right: 6px; }
+.sw i { width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(0,0,0,.15); }
+.open { margin-top: 6px; font-weight: 600; }
+.second { margin-top: 28px; } .second h2, .older { font-size: 1.5rem; font-weight: 600; margin-top: 12px; } .second > p { color: var(--muted); max-width: 46em; margin-top: 6px; } .older { margin-top: 48px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Prijedlozi naslovnice za BisStage</h1>
+    <p>Svaki prijedlog radi na mobitelu i ima tamnu verziju. Unutar svake skupine sadržaj je isti da ih lako usporediš.</p>
+  </header>
+  <section class="second"><h2>Prema tvojim dizajnima</h2><p>Polazište je tvoj dizajn (papiri s trakom, noćni pojas s fotografijom, indigo i ružičasta), prilagođen za računalo. A, B i C se razlikuju po tome kako su prikazani dijelovi stranice; D je tvoj drugi prijedlog s pedalboardom.</p><ul class="grid" id="grid2"></ul></section>
+  <h2 class="older">Prvih šest prijedloga</h2>
+  <ul class="grid" id="grid"></ul>
+</div>
+<script>
+{
+  const P = [
+    ["1-konzola", "Konzola", "Mikseta sa 7 kanala. LED-metar svakog kanala pokazuje koliko je novog u tom dijelu stranice ovaj tjedan.", "Big Shoulders Display + Instrument Sans", ["#eceeea", "#1b1d33", "#2f35d8", "#e9ddb5", "#f5a524"], "Pokazuje da je zajednica živa; najbliže sadašnjem brendu"],
+    ["2-plakat", "Plakat", "Riso plakat za koncert. Događaji su line-up, novi oglasi listići za otrgnuti, izbornik su velike riječi s brojkama.", "Archivo, od uskog do širokog", ["#ffffff", "#14213d", "#ff48b0", "#0078bf"], "Najglasniji; stavlja koncerte na prvo mjesto"],
+    ["3-kazeta", "Kazeta", "Omot audio kazete. Dijelovi stranice su popis pjesama: strana A oprema i usluge, strana B sviranje.", "Jost", ["#0e4f55", "#fbfbf9", "#e43d30", "#f2771a", "#f2b705"], "Topao i nostalgičan; jasno grupira dijelove"],
+    ["4-pedale", "Pedale", "Pedalboard. Svaki dio stranice je efekt-pedala u svojoj boji; lampica svijetli kad ima novih objava.", "Rubik", ["#ffffff", "#2d2f37", "#f28c28", "#3aa66a", "#2f7bd9", "#d94141"], "Najrazigraniji; svaki dio dobiva svoju boju"],
+    ["5-pozornica", "Tlocrt pozornice", "Tehnički stage plot iz ridera. Bubnjevi, pojačala, klavijature i mikrofon vode u dijelove stranice.", "IBM Plex Sans Condensed + Plex Sans", ["#ffffff", "#142036", "#ff5a1f", "#edf0f5"], "Najozbiljniji; govori jezikom bendova koji sviraju"],
+    ["6-izlog", "Izlog", "Izlog glazbene trgovine. Velika tražilica s kategorijama, a novi oglasi vise na užetu kao žute etikete.", "Barlow Condensed + Barlow", ["#ffffff", "#1b1c22", "#ffd23f", "#2f35d8"], "Najpraktičniji; oglasnik je u prvom planu"],
+  ];
+  const Q = [
+    ["ploca/a-metri", "A. Metri u plakatu", "Najmanja promjena: red dijelova u plakatu dobiva LED-metre iz Konzole koji pokazuju što je novo u 7 dana."],
+    ["ploca/b-pedale", "B. Pedale", "Plakat ostaje čist, a na dnu noćnog pojasa stoji pedalboard: svaki dio je pedala u boji ploče, lampica svijetli kad ima novog."],
+    ["ploca/d-pedalboard", "D. Pedalboard", "Tvoj novi prijedlog: pet pedala na dasci s kablovima, sadašnje zaglavlje i male slike uz oglase i ocjene opreme."],
+    ["ploca/c-konzola", "C. Konzola", "Ispod plakata je široki papir s miksetom: natpisi na traci i okomiti LED-metri za pet dijelova stranice."],
+  ];
+  document.getElementById("grid2").innerHTML = Q.map(([f, n, idea]) => `<li><a class="shot" href="${f}.html" aria-label="Otvori ${n}"><img src="${f.replace("/", "/slike/")}.jpg" alt="" loading="lazy" width="800" height="500"></a><div class="body"><h2>${n}</h2><p>${idea}</p><a class="open" href="${f}.html">Otvori varijantu ${n[0]}</a></div></li>`).join("");
+  document.getElementById("grid").innerHTML = P.map(([f, n, idea, type, cols, char], i) => `<li>
+    <a class="shot" href="${f}.html" aria-label="Otvori prijedlog ${i + 1}: ${n}"><img src="slike/${f}.jpg" alt="" loading="lazy" width="800" height="500"></a>
+    <div class="body"><h2><span>${i + 1}.</span> ${n}</h2><p>${idea}</p>
+      <dl><dt>Boje</dt><dd><span class="sw">${cols.map(c => `<i style="background:${c}"></i>`).join("")}</span></dd><dt>Pisma</dt><dd>${type}</dd><dt>Karakter</dt><dd>${char}</dd></dl>
+      <a class="open" href="${f}.html">Otvori prijedlog ${i + 1}</a></div></li>`).join("");
+}
+</script>
+</body>
+</html>
