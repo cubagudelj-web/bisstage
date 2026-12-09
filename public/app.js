@@ -1063,76 +1063,159 @@ function jobBody(o) {
 /* ------------------------------------------------------------------ */
 /* Stranice                                                            */
 /* ------------------------------------------------------------------ */
+/* Patch kablovi na pedalboardu početne: utikači na vrhu pedala, kabel u blagom luku između susjeda u istom redu,
+   a kad su sve pedale u jednom redu i ulazni (gitara) te izlazni (pojačalo) kabel preko ruba daske. */
+const CABLE_DEFS = `<defs><linearGradient id="pb-met" x1="0" x2="1"><stop offset="0" stop-color="#7d818a"/><stop offset=".45" stop-color="#e3e5ea"/><stop offset="1" stop-color="#8a8e97"/></linearGradient>
+  <linearGradient id="pb-plg" x1="0" x2="1"><stop offset="0" stop-color="#26282e"/><stop offset=".5" stop-color="#3b3e46"/><stop offset="1" stop-color="#1c1d22"/></linearGradient></defs>`;
+const cablePlug = (x, y) => `<rect x="${x - 4}" y="${y - 5}" width="8" height="6" rx="1" fill="url(#pb-met)"/><rect x="${x - 6.5}" y="${y - 19}" width="13" height="15" rx="3" fill="url(#pb-plg)" stroke="#0c0d10" stroke-width="1"/><rect x="${x - 4.5}" y="${y - 17}" width="2" height="11" rx="1" fill="rgba(255,255,255,.12)"/>`;
+const cableWire = d => `<path class="sh" d="${d}" transform="translate(1.5 2.5)"/><path class="cb" d="${d}"/><path class="hl" d="${d}" transform="translate(-1 -1)"/>`;
+function drawCables(board) {
+  const svg = board.querySelector(".cables");
+  const draw = () => {
+    if (!board.isConnected) { board._ro?.disconnect(); return; }
+    const box = board.getBoundingClientRect();
+    if (!box.width) return;
+    const ps = [...board.querySelectorAll(".pedal")].map(el => { const r = el.getBoundingClientRect(); return { l: r.left - box.left, r: r.right - box.left, t: r.top - box.top }; });
+    const inset = box.width < 560 ? 14 : 20;
+    let wires = "", plugs = "";
+    ps.forEach((p, i) => {
+      const n = ps[i + 1];
+      if (n && Math.abs(n.t - p.t) < 4) {
+        const ax = p.r - inset, bx = n.l + inset, y = p.t - 19, lift = 22;
+        wires += cableWire(`M${ax} ${y} C ${ax} ${y - lift}, ${bx} ${y - lift}, ${bx} ${y}`);
+        plugs += cablePlug(ax, p.t) + cablePlug(bx, n.t);
+      }
+    });
+    const f = ps[0], z = ps[ps.length - 1];
+    if (f && z && f !== z && Math.abs(f.t - z.t) < 4) {
+      const ix = f.l + inset, ox = z.r - inset, y = f.t - 19;
+      wires += cableWire(`M${ix} ${y} C ${ix} ${y - 20}, ${ix - 30} ${y - 22}, -10 ${y - 22}`) + cableWire(`M${ox} ${y} C ${ox} ${y - 20}, ${ox + 30} ${y - 22}, ${box.width + 10} ${y - 22}`);
+      plugs += cablePlug(ix, f.t) + cablePlug(ox, z.t);
+    }
+    svg.setAttribute("viewBox", `0 0 ${box.width} ${box.height}`);
+    svg.innerHTML = CABLE_DEFS + wires + plugs;
+  };
+  draw();
+  if (!board._ro && typeof ResizeObserver === "function") { board._ro = new ResizeObserver(draw); board._ro.observe(board); }
+  document.fonts?.ready.then(draw);
+}
+
 let redraw = () => {};
 
 const views = {
   async pocetna(_, alive) {
+    // Početna kao pedalboard: svaki dio stranice je jedna pedala, ispod su popisi s bojom svojeg dijela.
     const q0 = h("input", { id: "hero-q", type: "search", placeholder: "Pretraži oglase: Fender, pianino, Split…", autocomplete: "off" });
-    const cards = h("div", { class: "hero-cards" });
-    const secCard = (href, naziv, opis, key) => h("a", { class: "sec-card", href: "/" + href }, h("b", {}, naziv), h("small", {}, opis), h("i", { "data-c": key }, "Otvori →"));
-    $("hero").replaceChildren(
-      h("section", { class: "hero" },
-        h("div", { class: "hero-text" },
-          h("span", { class: "hero-pill" }, "Zajednica glazbenika regije"),
-          h("h1", {}, "Sviraš? Ovo je tvoja ", h("span", {}, "pozornica.")),
-          h("p", { class: "lead" }, "Kupi i prodaj opremu, nađi svirku, pitaj kolege i saznaj gdje se svira. Besplatno, za Hrvatsku i cijelu regiju."),
-          h("div", { class: "actions" },
-            h("button", { class: "btn", type: "button", onclick: () => { if (!needLogin()) oglasForm(); } }, "Objavi oglas"),
-            h("a", { class: "btn quiet", href: "/oglasi" }, "Pregledaj oglase")),
-          h("form", { class: "hero-search", role: "search", onsubmit: e => { e.preventDefault(); filters.oglasi.q = q0.value.trim(); go("/oglasi"); } },
-            h("label", { for: "hero-q", class: "sr-only" }, "Pretraži oglase"),
-            svgIcon('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>'), q0, h("button", { class: "btn", type: "submit" }, "Traži"))),
-        h("div", { class: "hero-photo" },
-          h("img", { src: "/img/naslovnica.jpg", srcset: "/img/naslovnica-640.jpg 640w, /img/naslovnica.jpg 1200w", sizes: "(max-width: 720px) 100vw, 560px",
-            alt: "Publika s podignutim rukama pred bendom na pozornici", width: 1200, height: 675, fetchpriority: "high" }), cards)),
-      h("div", { class: "wrap" }, h("nav", { class: "sections", "aria-label": "Dijelovi stranice" },
-        secCard("oglasi", "Oglasnik", "Instrumenti, pojačala i oprema iz ruke u ruku.", "oglasi"),
-        secCard("poslovi", "Burza poslova", "Svirke, bendovi, zamjene i poduka.", "poslovi"),
-        secCard("glazbenici", "Glazbenici", "Imenik glazbenika i bendova.", "izvodaci"),
-        secCard("forum", "Forum", "Pitanja i savjeti među glazbenicima.", "teme"),
-        secCard("ocjene", "Ocjene opreme", "Iskustva glazbenika prije kupnje.", "oprema"),
-        secCard("dogadaji", "Događaji", "Koncerti, festivali i radionice.", "dogadaji"),
-        secCard("prostori", "Prostori i usluge", "Probe, studiji, servisi, trgovine.", "mjesta"))));
-    const box = (title, href, cls = "rows") => { const list = h("div", { class: cls }, loading()); return [list, h("section", {}, h("h2", {}, title, h("a", { href: "/" + href }, "Sve")), list)]; };
-    const [a, as] = box("Novi oglasi", "oglasi"), [j, js] = box("Novi poslovi", "poslovi"), [t, ts] = box("Na forumu", "forum"), [g, gs] = box("Najbolje ocijenjeno", "ocjene", "stack");
+    const PEDALS = [
+      ["oglasi", "Oglasnik", "Instrumenti, pojačala i oprema iz ruke u ruku.", "oglasi", [["kupi", 40], ["prodaj", 70]]],
+      ["poslovi", "Burza poslova", "Svirke, bendovi, zamjene i poduka.", "poslovi", [["svirke", -30], ["poduka", -60]]],
+      ["forum", "Forum", "Pitanja i savjeti među glazbenicima.", "teme", [["pitaj", -20], ["odgovori", 60]]],
+      ["ocjene", "Ocjene opreme", "Iskustva glazbenika prije kupnje.", "oprema", [["zvuk", -50], ["izrada", -20], ["vrijednost", 30]]],
+      ["dogadaji", "Događaji", "Koncerti, festivali i radionice.", "dogadaji", [["koncerti", -40], ["festivali", 20]]],
+    ];
+    const cnt = {}, led = {};
+    const pedals = h("div", { class: "pedals" }, PEDALS.map(([href, naziv, opis, key, knobs]) => h("a", { class: "pedal", href: "/" + href },
+      h("span", { class: "knobs", "aria-hidden": "true" }, knobs.map(([l, a]) => h("span", {}, h("i", { class: "knob", vars: { "--a": a + "deg" } }), l))),
+      h("h2", {}, naziv), h("p", {}, opis), cnt[key] = h("span", { class: "count" }, "…"),
+      h("span", { class: "foot", "aria-hidden": "true" }, led[key] = h("i", { class: "led" }), h("i", { class: "sw" })))));
+    const cables = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    cables.setAttribute("class", "cables"); cables.setAttribute("aria-hidden", "true");
+    const tapes = h("div", { class: "tapes" });
+    const board = h("section", { class: "board", "aria-label": "Dijelovi stranice" }, pedals, cables, tapes);
+    $("hero").replaceChildren(h("div", { class: "pb" },
+      h("section", { class: "wrap pb-intro" },
+        h("div", {}, h("span", { class: "pb-tag" }, "Zajednica glazbenika regije"), h("h1", {}, "Sviraš?", h("br"), "Ovo je tvoja pozornica.")),
+        h("div", {},
+          h("p", { class: "pb-lead" }, "Kupi i prodaj opremu, nađi svirku, pitaj kolege i saznaj gdje se svira. Besplatno, za Hrvatsku i cijelu regiju."),
+          h("form", { class: "pb-search", role: "search", onsubmit: e => { e.preventDefault(); filters.oglasi.q = q0.value.trim(); go("/oglasi"); } },
+            h("label", { for: "hero-q", class: "sr-only" }, "Pretraži oglase"), q0, h("button", { type: "submit" }, "Traži")),
+          h("div", { class: "pb-acts" },
+            h("button", { class: "pb-btn", type: "button", onclick: () => { if (!needLogin()) oglasForm(); } }, "Objavi oglas"),
+            h("a", { class: "pb-btn line", href: "/oglasi" }, "Pregledaj oglase")))),
+      h("div", { class: "wrap" }, board)));
+    drawCables(board);
+
+    const sec = (cls, title, href, label, body) => h("section", { class: "pb-sec " + cls }, h("h2", {}, title, h("a", { href: "/" + href }, label)), body);
+    const ul = () => h("ul", { class: "pb-list" }, h("li", {}, loading()));
+    const [a, t, g, j, e] = [ul(), ul(), ul(), h("div", {}, loading()), h("div", {}, loading())];
     const featList = h("div", { class: "feat-grid" });
-    const featSec = h("section", { class: "feat-sec", hidden: true }, h("h2", {}, "Istaknuti oglasi", h("a", { href: "/oglasi" }, "Svi oglasi")), featList);
-    const evList = h("div", { class: "rows" });
-    const evSec = h("section", { class: "feat-sec", hidden: true }, h("h2", {}, "Uskoro", h("a", { href: "/dogadaji" }, "Svi događaji")), evList);
-    $("main").replaceChildren(featSec, evSec, h("div", { class: "home" }, as, js, ts, gs));
+    const featSec = h("section", { class: "feat-sec pb-sec", hidden: true }, h("h2", {}, "Istaknuti oglasi", h("a", { href: "/oglasi" }, "Svi oglasi")), featList);
+    $("main").replaceChildren(h("div", { class: "pb pb-lists" },
+      featSec,
+      h("div", { class: "pb-grid2" }, sec("", "Novi oglasi", "oglasi", "Svi oglasi", a), sec("k-r", "Uskoro", "dogadaji", "Svi događaji", e)),
+      h("div", { class: "pb-grid3" }, sec("k-b", "Na forumu", "forum", "Sve teme", t), sec("k-g", "Najbolje ocijenjeno", "ocjene", "Sve ocjene", g), sec("k-o", "Novi poslovi", "poslovi", "Svi poslovi", j))));
 
     const newest = (tbl, cols, n = 3) => q((tbl === "oglasi" ? activeAds(sb.from(tbl).select(cols)) : sb.from(tbl).select(cols)).order("created_at", { ascending: false }).limit(n));
     const count = tbl => (tbl === "oglasi" ? activeAds(sb.from(tbl).select("id", { count: "exact", head: true })) : sb.from(tbl).select("id", { count: "exact", head: true })).then(r => r.count ?? "–");
-    const [og, po, te, ft, op, ...counts] = await Promise.all([
+    const [og, po, te, ft, op, cOg, cPo, cTe, cOp, ev] = await Promise.all([
       newest("oglasi", OGLAS_JAVNO), newest("poslovi", POSAO_JAVNO), newest("teme_pregled", "*"),
       q(activeAds(sb.from("oglasi").select(OGLAS_JAVNO)).gt("istaknut_do", new Date().toISOString()).order("istaknut_od", { ascending: false }).limit(4)),
       q(sb.from("oprema_pregled").select("*").gt("broj_ocjena", 0).order("prosjek", { ascending: false }).limit(2)),
-      count("oglasi"), count("poslovi"), count("teme"), count("oprema"), count("izvodaci").catch(() => "–"), count("mjesta").catch(() => "–"),
-      upcoming().limit(4).then(r => r.data || []).catch(() => []),
+      count("oglasi"), count("poslovi"), count("teme"), count("oprema"),
+      upcoming().limit(5).then(r => r.data || []).catch(() => []),
     ]);
-    const ev = counts.pop();
     await loadNames([...og, ...po, ...te, ...ft].map(x => x.autor));
     if (!alive()) return;
-    const forms = { oglasi: ["oglas", "oglasa", "oglasa"], poslovi: ["posao", "posla", "poslova"], teme: ["tema", "teme", "tema"], oprema: ["model", "modela", "modela"], izvodaci: ["profil", "profila", "profila"], mjesta: ["mjesto", "mjesta", "mjesta"] };
-    ["oglasi", "poslovi", "teme", "oprema", "izvodaci", "mjesta"].forEach((k, i) => { const el = document.querySelector(`[data-c="${k}"]`); if (el && typeof counts[i] === "number") el.textContent = plural(counts[i], ...forms[k]) + " →"; });
-    // kartice preko fotografije: sljedeći događaj, najnoviji oglas, najnoviji posao
-    const hc = (cls, href, label, text) => h("a", { class: "hero-card " + cls, href }, h("span", {}, label), h("em", {}, text));
-    const e0 = ev[0], o0 = ft[0] || og[0], p0 = po[0];
-    cards.replaceChildren(...[
-      e0 ? hc("hc-event", "/dogadaj/" + e0.id, new Date(e0.pocetak).toLocaleDateString("hr-HR", { day: "numeric", month: "numeric" }), e0.naziv + (e0.grad ? " · " + e0.grad : "")) : null,
-      o0 ? hc("hc-ad", "/oglas/" + o0.id, price(o0), o0.naslov + (o0.grad ? ", " + o0.grad : "")) : null,
-      p0 ? hc("hc-job", "/posao/" + p0.id, "Posao", p0.naslov) : null].filter(Boolean));
+
+    // brojevi na pedalama; LED svijetli kad u dijelu ima sadržaja
+    const forms = { oglasi: ["oglas", "oglasa", "oglasa"], poslovi: ["posao", "posla", "poslova"], teme: ["tema", "teme", "tema"], oprema: ["model", "modela", "modela"] };
+    [["oglasi", cOg], ["poslovi", cPo], ["teme", cTe], ["oprema", cOp]].forEach(([k, n]) => {
+      cnt[k].textContent = typeof n === "number" ? plural(n, ...forms[k]) : "–"; led[k].classList.toggle("on", n > 0); });
+    cnt.dogadaji.textContent = ev.length ? (ev.length >= 4 ? "4+ nadolazeća" : plural(ev.length, "nadolazeći", "nadolazeća", "nadolazećih")) : "Uskoro novi";
+    led.dogadaji.classList.toggle("on", ev.length > 0);
+
+    // trake na dasci: sljedeći događaj i najnoviji oglas
+    const tape = (href, label, text) => h("a", { href }, h("span", {}, label), h("b", {}, text));
+    const e0 = ev[0], o0 = og[0];
+    tapes.replaceChildren(...[
+      e0 ? tape("/dogadaj/" + e0.id, "Sljedeći događaj", [e0.naziv, new Date(e0.pocetak).toLocaleDateString("hr-HR", { day: "numeric", month: "numeric" }) + (e0.cijeli_dan ? "" : " u " + hm(new Date(e0.pocetak))), e0.grad].filter(Boolean).join(", ")) : null,
+      o0 ? tape("/oglas/" + o0.id, "Najnoviji oglas", [o0.naslov, price(o0), o0.grad].filter(Boolean).join(", ")) : null].filter(Boolean));
+    drawCables(board);
+
     featSec.hidden = !ft.length;
-    evSec.hidden = !ev.length;
-    evList.replaceChildren(...ev.map(eventRow));
-    const dc = document.querySelector('[data-c="dogadaji"]'); if (dc && ev.length) dc.textContent = (ev.length >= 4 ? "4+ nadolazeća" : plural(ev.length, "nadolazeći", "nadolazeća", "nadolazećih")) + " →";
     featList.replaceChildren(...ft.map(o => h("a", { class: "feat-card", href: "/oglas/" + o.id },
       o.slike?.length ? h("img", { src: imgUrl(o.slike[0]), alt: "", loading: "lazy" }) : h("span", { class: "feat-ph", "aria-hidden": "true" }, "♪"),
       h("span", { class: "tag feat" }, "Istaknuto"), h("strong", {}, o.naslov), h("span", { class: "value" }, price(o)), h("span", { class: "meta" }, place(o)))));
-    fill(a, og.map(o => adRow(o, "a", "/oglas/" + o.id)), emptyBox("Još nema oglasa", "Objavi prvi oglas u Oglasniku."));
-    fill(j, po.map(o => jobRow(o, "a", "/posao/" + o.id)), emptyBox("Još nema poslova", "Objavi prvi posao na Burzi poslova."));
-    fill(t, te.map(threadRow), emptyBox("Još nema tema", "Otvori prvu temu na Forumu."));
-    fill(g, op.map(gearCard), emptyBox("Još nema ocjena", "Dodaj opremu u Ocjenama opreme."));
+
+    const pic = (path, size) => path ? h("img", { class: "pb-thumb", src: imgUrl(path), alt: "", width: size, height: size, loading: "lazy" }) : h("span", { class: "pb-thumb ph", "aria-hidden": "true" }, "♪");
+    const li = el => h("li", {}, el);
+    const empty = (title, text, href, label) => h("div", { class: "pb-empty" }, h("b", {}, title), h("p", {}, text),
+      typeof href === "function" ? h("button", { class: "pb-btn", type: "button", onclick: href }, label) : h("a", { class: "pb-btn", href }, label));
+
+    fill(a, og.map(o => li(h("a", { class: "pb-ad", href: "/oglas/" + o.id }, h("span", { class: "price" }, price(o)), pic(o.slike?.[0], 56),
+      h("span", { class: "ttl" }, h("b", {}, o.naslov), o.video ? h("span", { class: "vid" }, "▶ Video") : null, featTag(o),
+        h("span", { class: "meta" }, [o.kategorija, o.stanje, place(o)].filter(Boolean).join(", "))),
+      h("span", { class: "who" }, nameOf(o.autor), h("br"), date(o.created_at))))),
+      li(empty("Još nema oglasa", "Prodaješ gitaru, pojačalo ili pedalu? Objavi prvi oglas u Oglasniku.", () => { if (!needLogin()) oglasForm(); }, "Objavi oglas")));
+
+    // događaji grupirani po danu: veliki broj dana, a desno svirke tog dana
+    const today = dayStart(new Date()), groups = [];
+    ev.forEach(x => { const d = dayStart(new Date(Math.max(new Date(x.pocetak), today))), last = groups[groups.length - 1];
+      if (last && +last.d === +d) last.ev.push(x); else groups.push({ d, ev: [x] }); });
+    e.replaceChildren(...(groups.length ? groups.map(({ d, ev: xs }) => h("div", { class: "pb-day" },
+      h("div", { class: "dnum" }, String(d.getDate()), h("small", {}, MJ[d.getMonth()]), h("span", {}, +d === +today ? "danas" : d.toLocaleDateString("hr-HR", { weekday: "long" }))),
+      h("ul", { class: "pb-list" }, xs.map(x => li(h("a", { class: "pb-ev", href: "/dogadaj/" + x.id },
+        h("time", {}, new Date(x.pocetak) < today ? "traje" : x.cijeli_dan ? "cijeli dan" : hm(new Date(x.pocetak))),
+        h("span", {}, h("b", {}, x.naziv), h("span", {}, [x.mjesto, place(x)].filter(Boolean).join(", ")),
+          h("em", {}, x.vrsta || "", x.ulaz ? h("i", {}, x.ulaz) : null)))))))) :
+      [empty("Nema najavljenih događaja", "Znaš za koncert, festival ili radionicu? Dodaj ga u Događaje.", "/dogadaji", "Događaji")]));
+
+    fill(t, te.map(x => li(h("a", { class: "pb-q", href: "/tema/" + x.id },
+      h("span", { class: "n" }, String(x.broj_odgovora ?? 0), h("small", {}, "odg.")), h("b", {}, x.naslov),
+      h("span", {}, topicPath(x)), h("span", {}, nameOf(x.autor) + ", " + date(x.created_at))))),
+      li(empty("Još nema tema", "Imaš pitanje o opremi ili svirci? Otvori prvu temu na Forumu.", "/forum", "Na forum")));
+
+    const sq = v => h("span", { class: "bars" }, Array.from({ length: 5 }, (_, i) => h("i", { class: i < Math.round(Number(v) || 0) ? "on" : "" })), h("u", {}, v ? dec(v) : "–"));
+    fill(g, op.map(x => li(h("a", { class: "pb-gear", href: "/oprema/" + x.id }, pic(x.slika, 48),
+      h("span", { class: "sc" }, x.broj_ocjena ? dec(x.prosjek) : "–", h("small", {}, plural(x.broj_ocjena || 0, "ocjena", "ocjene", "ocjena"))),
+      h("span", {}, h("b", {}, x.naziv), h("span", { class: "cat" }, x.kategorija || ""),
+        h("span", { class: "subs" }, CRIT.map(([k, l]) => h("span", {}, l, sq(x.broj_ocjena ? x[k] : null)))))))),
+      li(empty("Još nema ocjena", "Svirao si na nečemu dobrom ili lošem? Ocijeni opremu.", "/ocjene", "Ocjene opreme")));
+
+    j.replaceChildren(...(po.length ? [h("ul", { class: "pb-list" }, po.map(x => li(h("a", { class: "pb-job", href: "/posao/" + x.id },
+      h("b", {}, x.naslov), h("span", { class: "val" }, x.honorar || "Po dogovoru"),
+      h("span", { class: "meta" }, [x.vrsta, place(x), x.rok ? "rok " + day(x.rok) : ""].filter(Boolean).join(", "))))))]
+      : [empty("Još nema poslova", "Traži se basist za vikend, zamjena za bubnjara ili profesor klavira? Objavi prvi posao na Burzi poslova.", () => { if (!needLogin()) posaoForm(); }, "Objavi posao")]));
   },
 
   async dogadaji(_, alive) {
