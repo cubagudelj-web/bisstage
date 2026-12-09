@@ -716,3 +716,11 @@ main.wrap > .pb-lists { display: grid; gap: 40px; }
   .pb .foot { gap: 5px; margin-top: 8px; } .pb .led { width: 7px; height: 7px; } .pb .sw { width: 26px; height: 26px; }
   .pb .tapes { gap: 8px; margin-top: 14px; } .pb .tapes a { font-size: .72rem; }
 }
+
+/* Boja dijela kao njegova pedala na početnoj: crta iznad naslova i "LED" pokraj aktivne poveznice u izborniku. */
+[data-sec=oglasi] { --sec: #f5c33b; } [data-sec=poslovi] { --sec: #f07f2a; } [data-sec=forum] { --sec: #2f6fd6; }
+[data-sec=ocjene] { --sec: #3fae6a; } [data-sec=dogadaji] { --sec: #d6365a; }
+:is([data-sec=oglasi], [data-sec=poslovi], [data-sec=forum], [data-sec=ocjene], [data-sec=dogadaji]) main .head-row { border-top: 4px solid var(--sec); padding-top: 16px; }
+:is([data-sec=oglasi], [data-sec=poslovi], [data-sec=forum], [data-sec=ocjene], [data-sec=dogadaji]) .nav a[aria-current="page"]::before {
+  content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; vertical-align: 1px;
+  background: var(--sec); box-shadow: 0 0 6px var(--sec); }

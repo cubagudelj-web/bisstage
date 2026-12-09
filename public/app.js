@@ -2233,6 +2233,7 @@ async function route(keepScroll) {
   if (name !== "pocetna") $("hero").replaceChildren();
   $("top").classList.remove("open"); $("menu-btn").setAttribute("aria-expanded", "false");
   const navName = NAV_OF[name] || name;
+  document.documentElement.dataset.sec = navName; // boja dijela kao na pedali početne (styles.css)
   document.querySelectorAll("#nav a").forEach(a => a.getAttribute("href") === "/" + navName ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   navName === "account" ? $("account").setAttribute("aria-current", "page") : $("account").removeAttribute("aria-current");
   const y = window.scrollY;
