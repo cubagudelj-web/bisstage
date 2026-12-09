@@ -1109,6 +1109,7 @@ const views = {
     const PEDALS = [
       ["oglasi", "Oglasnik", "Instrumenti, pojačala i oprema iz ruke u ruku.", "oglasi", [["kupi", 40], ["prodaj", 70]]],
       ["poslovi", "Burza poslova", "Svirke, bendovi, zamjene i poduka.", "poslovi", [["svirke", -30], ["poduka", -60]]],
+      ["glazbenici", "Glazbenici", "Glazbenici i bendovi iz regije.", "izvodaci", [["bendovi", -30], ["solo", 50]]],
       ["forum", "Forum", "Pitanja i savjeti među glazbenicima.", "teme", [["pitaj", -20], ["odgovori", 60]]],
       ["ocjene", "Ocjene opreme", "Iskustva glazbenika prije kupnje.", "oprema", [["zvuk", -50], ["izrada", -20], ["vrijednost", 30]]],
       ["dogadaji", "Događaji", "Koncerti, festivali i radionice.", "dogadaji", [["koncerti", -40], ["festivali", 20]]],
@@ -1147,19 +1148,19 @@ const views = {
 
     const newest = (tbl, cols, n = 3) => q((tbl === "oglasi" ? activeAds(sb.from(tbl).select(cols)) : sb.from(tbl).select(cols)).order("created_at", { ascending: false }).limit(n));
     const count = tbl => (tbl === "oglasi" ? activeAds(sb.from(tbl).select("id", { count: "exact", head: true })) : sb.from(tbl).select("id", { count: "exact", head: true })).then(r => r.count ?? "–");
-    const [og, po, te, ft, op, cOg, cPo, cTe, cOp, ev] = await Promise.all([
+    const [og, po, te, ft, op, cOg, cPo, cTe, cOp, cIz, ev] = await Promise.all([
       newest("oglasi", OGLAS_JAVNO), newest("poslovi", POSAO_JAVNO), newest("teme_pregled", "*"),
       q(activeAds(sb.from("oglasi").select(OGLAS_JAVNO)).gt("istaknut_do", new Date().toISOString()).order("istaknut_od", { ascending: false }).limit(4)),
       q(sb.from("oprema_pregled").select("*").gt("broj_ocjena", 0).order("prosjek", { ascending: false }).limit(2)),
-      count("oglasi"), count("poslovi"), count("teme"), count("oprema"),
+      count("oglasi"), count("poslovi"), count("teme"), count("oprema"), count("izvodaci").catch(() => "–"),
       upcoming().limit(5).then(r => r.data || []).catch(() => []),
     ]);
     await loadNames([...og, ...po, ...te, ...ft].map(x => x.autor));
     if (!alive()) return;
 
     // brojevi na pedalama; LED svijetli kad u dijelu ima sadržaja
-    const forms = { oglasi: ["oglas", "oglasa", "oglasa"], poslovi: ["posao", "posla", "poslova"], teme: ["tema", "teme", "tema"], oprema: ["model", "modela", "modela"] };
-    [["oglasi", cOg], ["poslovi", cPo], ["teme", cTe], ["oprema", cOp]].forEach(([k, n]) => {
+    const forms = { oglasi: ["oglas", "oglasa", "oglasa"], poslovi: ["posao", "posla", "poslova"], teme: ["tema", "teme", "tema"], oprema: ["model", "modela", "modela"], izvodaci: ["profil", "profila", "profila"] };
+    [["oglasi", cOg], ["poslovi", cPo], ["teme", cTe], ["oprema", cOp], ["izvodaci", cIz]].forEach(([k, n]) => {
       cnt[k].textContent = typeof n === "number" ? plural(n, ...forms[k]) : "–"; led[k].classList.toggle("on", n > 0); });
     cnt.dogadaji.textContent = ev.length ? (ev.length >= 4 ? "4+ nadolazeća" : plural(ev.length, "nadolazeći", "nadolazeća", "nadolazećih")) : "Uskoro novi";
     led.dogadaji.classList.toggle("on", ev.length > 0);
