@@ -7,6 +7,29 @@
 <meta name="claude:search" content="Varijanta naslovnice glazbenog oglasnika u stilu oglasne ploče s papirima i trakom. Na dnu noćnog pojasa s fotografijom koncerta stoji pedalboard: svaki dio stranice je pedala s lampicom koja svijetli kad ima novog.">
 <link rel="stylesheet" href="ploca.css">
 <style>
+/* Zaglavlje kao na sadašnjoj stranici (logo, boje i izbornik ostaju isti) */
+.top { position: sticky; top: 0; z-index: 5; background: #ffffff; border-bottom: 1px solid #e4e6f0; }
+.top .wrap { max-width: 1120px; display: flex; flex-wrap: nowrap; align-items: center; gap: 10px 20px; padding-block: 12px; }
+.top .brand { display: inline-flex; align-items: center; gap: 10px; font: 800 1.4rem/1 var(--d); font-variation-settings: normal; font-stretch: 100%; color: #15173c; text-decoration: none; letter-spacing: -.02em; }
+.brand-mark { width: 34px; height: 34px; border-radius: 10px; background: #2a2fd6; color: #fff; display: grid; place-items: center; flex: none; }
+.top .brand b { color: #2a2fd6; font-weight: inherit; }
+.top .nav { display: flex; margin-left: 8px; flex: 1; gap: 2px; flex-wrap: nowrap; }
+.top .nav a { color: #555a80; font-weight: 600; font-size: .95rem; padding: 8px 11px; border-radius: 999px; white-space: nowrap; text-decoration: none; }
+.top .nav a:hover { background: #eef0ff; color: #15173c; }
+.top .login { margin-left: auto; border: 1px solid #2a2fd6; background: #2a2fd6; color: #fff; border-radius: 999px; padding: 9px 18px; font-weight: 600; font-size: .95rem; text-decoration: none; }
+.top .login:hover { filter: brightness(1.1); }
+.menu-btn { display: none; width: 44px; height: 44px; border-radius: 12px; border: 1px solid #e4e6f0; background: #fff; color: #15173c; place-items: center; cursor: pointer; flex: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) .top { background: #181a38; border-color: #2c2f58; } :root:not([data-theme=light]) .top .brand { color: #eceefb; } :root:not([data-theme=light]) .top .brand b { color: #aeb2ff; } :root:not([data-theme=light]) .brand-mark, :root:not([data-theme=light]) .top .login { background: #aeb2ff; border-color: #aeb2ff; color: #14163a; } :root:not([data-theme=light]) .top .nav a { color: #a4a8cb; } :root:not([data-theme=light]) .top .nav a:hover { background: #262a5a; color: #eceefb; } :root:not([data-theme=light]) .menu-btn { background: #181a38; border-color: #2c2f58; color: #eceefb; } }
+:root[data-theme=dark] .top { background: #181a38; border-color: #2c2f58; } :root[data-theme=dark] .top .brand { color: #eceefb; } :root[data-theme=dark] .top .brand b { color: #aeb2ff; } :root[data-theme=dark] .brand-mark, :root[data-theme=dark] .top .login { background: #aeb2ff; border-color: #aeb2ff; color: #14163a; } :root[data-theme=dark] .top .nav a { color: #a4a8cb; } :root[data-theme=dark] .menu-btn { background: #181a38; border-color: #2c2f58; color: #eceefb; }
+@media (max-width: 1180px) {
+  .top .wrap { flex-wrap: wrap; }
+  .top .brand { flex: 1; }
+  .menu-btn { display: grid; order: 3; }
+  .top .login { order: 2; margin-left: 0; }
+  .top .nav { order: 4; width: 100%; margin: 0; flex-direction: column; display: none; padding: 6px 0 4px; overflow: visible; }
+  .top.open .nav { display: flex; }
+  .top .nav a { padding: 12px 14px; font-size: 1rem; border-radius: 12px; }
+}
 .hero { padding-bottom: 36px; align-items: center; }
 .poster { margin-top: 0; }
 .rig { position: relative; background: #10122f; border-top: 4px solid #2a2e63; padding-block: 22px 26px; }
@@ -41,6 +64,9 @@
   }).join("")}</nav><p>Lampica svijetli kad u tom dijelu ima novog u zadnjih 7 dana.</p></div></div>`;
   document.body.insertAdjacentHTML("afterbegin", P.shell("Varijanta B: pedale. Brojke novog su primjer.", "", rig));
   P.common();
+  document.querySelector("header.top").outerHTML = `<header class="top" id="top"><div class="wrap">\n  <a class="brand" href="#"><span class="brand-mark" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span><span>Bis<b>Stage</b></span></a>\n  <nav class="nav" id="nav2" aria-label="Glavni izbornik"><a href="#">Oglasnik</a><a href="#">Burza poslova</a><a href="#">Glazbenici</a><a href="#">Forum</a><a href="#">Ocjene opreme</a><a href="#">Događaji</a><a href="#">Prostori i usluge</a></nav>\n  <a class="login" href="#">Prijava</a>\n  <button class="menu-btn" id="menu-btn" type="button" aria-label="Izbornik" aria-expanded="false" aria-controls="nav2"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>\n</div></header>`;
+  const btn = P.$("menu-btn"), top = P.$("top");
+  btn.addEventListener("click", () => { const o = top.classList.toggle("open"); btn.setAttribute("aria-expanded", o); });
 }
 </script>
 </body>
