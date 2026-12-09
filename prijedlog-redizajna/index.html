@@ -39,7 +39,7 @@ header p { color: var(--muted); max-width: 46em; margin-top: 10px; font-size: 1.
     <h1>Prijedlozi naslovnice za BisStage</h1>
     <p>Svaki prijedlog radi na mobitelu i ima tamnu verziju. Unutar svake skupine sadržaj je isti da ih lako usporediš.</p>
   </header>
-  <section class="second"><h2>Novo: tri varijante tvoje oglasne ploče</h2><p>Polazište je tvoj dizajn (papiri s trakom, noćni pojas s fotografijom, indigo i ružičasta), prilagođen za računalo. Razlikuju se samo po tome kako su prikazani dijelovi stranice.</p><ul class="grid" id="grid2"></ul></section>
+  <section class="second"><h2>Prema tvojim dizajnima</h2><p>Polazište je tvoj dizajn (papiri s trakom, noćni pojas s fotografijom, indigo i ružičasta), prilagođen za računalo. A, B i C se razlikuju po tome kako su prikazani dijelovi stranice; D je tvoj drugi prijedlog s pedalboardom.</p><ul class="grid" id="grid2"></ul></section>
   <h2 class="older">Prvih šest prijedloga</h2>
   <ul class="grid" id="grid"></ul>
 </div>
@@ -56,6 +56,7 @@ header p { color: var(--muted); max-width: 46em; margin-top: 10px; font-size: 1.
   const Q = [
     ["ploca/a-metri", "A. Metri u plakatu", "Najmanja promjena: red dijelova u plakatu dobiva LED-metre iz Konzole koji pokazuju što je novo u 7 dana."],
     ["ploca/b-pedale", "B. Pedale", "Plakat ostaje čist, a na dnu noćnog pojasa stoji pedalboard: svaki dio je pedala u boji ploče, lampica svijetli kad ima novog."],
+    ["ploca/d-pedalboard", "D. Pedalboard", "Tvoj novi prijedlog: pet pedala na dasci s kablovima, sadašnje zaglavlje i male slike uz oglase i ocjene opreme."],
     ["ploca/c-konzola", "C. Konzola", "Ispod plakata je široki papir s miksetom: natpisi na traci i okomiti LED-metri za pet dijelova stranice."],
   ];
   document.getElementById("grid2").innerHTML = Q.map(([f, n, idea]) => `<li><a class="shot" href="${f}.html" aria-label="Otvori ${n}"><img src="${f.replace("/", "/slike/")}.jpg" alt="" loading="lazy" width="800" height="500"></a><div class="body"><h2>${n}</h2><p>${idea}</p><a class="open" href="${f}.html">Otvori varijantu ${n[0]}</a></div></li>`).join("");
