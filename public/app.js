@@ -518,10 +518,27 @@ function expander(key, summary, body) {
 const pageHead = (title, text, btn) => h("div", { class: "head-row" }, h("div", {}, h("h1", {}, title), text ? h("p", {}, text) : null), btn);
 const metaHead = (title, meta, btn) => h("div", { class: "head-row" }, h("div", {}, h("h1", {}, title), h("div", { class: "meta" }, meta)), btn);
 
+const CAT_ICON = { "Akustične gitare": "🎸", "Električne gitare": "🎸", "Bas gitare": "🎸", "Gitarske pedale": "🎛️", "Gitarska pojačala": "🔊", "Bas pojačala": "🔊",
+  "Bubnjevi i udaraljke": "🥁", "Klavijature": "🎹", "Harmonike": "🪗", "Gudački": "🎻", "Puhački": "🎺", "Tamburice": "🪕", "Mikrofoni": "🎤", "Ozvučenje": "🔊", "Studijska oprema": "🎚️" };
 function thumb(o) {
   if (o.slike?.length) return h("img", { class: "thumb", src: imgUrl(o.slike[0]), alt: "", loading: "lazy", width: 56, height: 56 });
-  return h("span", { class: "thumb", "aria-hidden": "true" }, o.kategorija?.[0] || "♪");
+  return h("span", { class: "thumb ph", "aria-hidden": "true" }, CAT_ICON[o.kategorija] || "♪");
 }
+// Mjesto s ikonom pribadače.
+function locSpan(o) {
+  const p = place(o); if (!p) return null;
+  const s = h("span", { class: "loc" });
+  s.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>';
+  s.append(p); return s;
+}
+// "danas", "jučer", "prije 5 dana"; točan datum ostaje u oblačiću.
+function ago(t) {
+  if (!t) return null;
+  const a = new Date(t), now = new Date(), n = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(a.getFullYear(), a.getMonth(), a.getDate())) / 864e5);
+  return h("span", { title: date(t) }, n <= 0 ? "danas" : n === 1 ? "jučer" : n < 30 ? `prije ${n} dana` : date(t));
+}
+const isNew = o => o.created_at && Date.now() - new Date(o.created_at) < 864e5;
+const newTag = o => isNew(o) ? h("span", { class: "tag new" }, "Novo") : null;
 const featured = o => !!o.istaknut_do && new Date(o.istaknut_do) > new Date();
 const featTag = o => featured(o) ? h("span", { class: "tag feat" }, "Istaknuto") : null;
 const featFirst = rows => [...rows].sort((a, b) => (featured(b) - featured(a)) || (featured(a) && featured(b) ? new Date(b.istaknut_od) - new Date(a.istaknut_od) : 0));
@@ -581,15 +598,15 @@ function featureBtns(tbl, o) {
     save: async v => { const d = await q(sb.rpc("istakni", { tablica: tbl, objekt: o.id, dana: Number(v.dana) })); return d; } }) }, "Isticanje") : null;
   return [until, own, admin];
 }
-const adRow = (o, tag = "summary", href) => h(tag, { class: "row thumbed" + (featured(o) ? " featured" : ""), href }, thumb(o), h("h3", {}, o.naslov),
+const adRow = (o, tag = "summary", href) => h(tag, { class: "row thumbed" + (featured(o) ? " featured" : ""), href }, thumb(o), h("h3", {}, o.naslov, newTag(o)),
   h("div", { class: "value" }, price(o)),
-  h("div", { class: "meta" }, savedAds.has(o.id) ? h("span", { class: "saved-mark", title: "Spremljeno" }, "♥") : null, adState(o) === "prodano" ? h("span", { class: "tag sold" }, "Prodano") : adState(o) === "isteklo" ? h("span", { class: "tag sold" }, "Isteklo") : null, featTag(o), o.video ? h("span", { class: "tag" }, "▶ video") : null, h("span", {}, o.kategorija), h("span", {}, o.stanje), h("span", {}, place(o)), h("span", {}, nameOf(o.autor)), h("span", {}, date(o.created_at))));
+  h("div", { class: "meta" }, savedAds.has(o.id) ? h("span", { class: "saved-mark", title: "Spremljeno" }, "♥") : null, adState(o) === "prodano" ? h("span", { class: "tag sold" }, "Prodano") : adState(o) === "isteklo" ? h("span", { class: "tag sold" }, "Isteklo") : null, featTag(o), o.video ? h("span", { class: "tag" }, "▶ video") : null, h("span", {}, o.kategorija), h("span", {}, o.stanje), locSpan(o), h("span", {}, nameOf(o.autor)), ago(o.created_at)));
 const jobRow = (o, tag = "summary", href) => h(tag, { class: "row" + (featured(o) ? " featured" : ""), href }, h("h3", {}, o.naslov),
   h("div", { class: "value" }, o.honorar || "Po dogovoru"),
-  h("div", { class: "meta" }, featTag(o), h("span", {}, o.vrsta), h("span", {}, place(o)), o.rok ? h("span", {}, "Rok: " + day(o.rok)) : null, h("span", {}, nameOf(o.autor)), h("span", {}, date(o.created_at))));
-const threadRow = t => h("a", { class: "row", href: "/tema/" + t.id }, h("h3", {}, t.naslov),
+  h("div", { class: "meta" }, featTag(o), h("span", {}, o.vrsta), locSpan(o), o.rok ? h("span", {}, "Rok: " + day(o.rok)) : null, h("span", {}, nameOf(o.autor)), ago(o.created_at)));
+const threadRow = t => h("a", { class: "row", href: "/tema/" + t.id }, h("h3", {}, t.naslov, t.broj_odgovora ? null : h("span", { class: "tag wait" }, "Čeka odgovor")),
   h("div", { class: "value" }, String(t.broj_odgovora ?? 0), h("small", {}, "odg.")),
-  h("div", { class: "meta" }, h("span", {}, topicPath(t)), h("span", {}, nameOf(t.autor)), h("span", {}, date(t.created_at))));
+  h("div", { class: "meta" }, h("span", {}, topicPath(t)), h("span", {}, nameOf(t.autor)), ago(t.created_at)));
 const bars = g => h("div", { class: "bars" }, CRIT.map(([k, l]) => h("div", { class: "bar" }, h("span", {}, l),
   h("i", {}, h("b", { vars: { "--w": `${(Number(g[k]) || 0) / 5 * 100}%` } })), h("span", {}, g.broj_ocjena ? dec(g[k]) : "–"))));
 const scoreBox = g => h("div", { class: "score" }, g.broj_ocjena ? dec(g.prosjek) : "–", h("small", {}, plural(g.broj_ocjena || 0, "ocjena", "ocjene", "ocjena")));
@@ -833,7 +850,7 @@ function dayLabel(e, today) {
 const dateTile = e => { const a = new Date(e.pocetak); return h("span", { class: "date-tile", "aria-hidden": "true" }, h("b", {}, a.getDate()), h("small", {}, MJ[a.getMonth()])); };
 const eventRow = e => h("a", { class: "row event", href: "/dogadaj/" + e.id }, dateTile(e), h("h3", {}, e.naziv),
   h("div", { class: "value" }, e.ulaz || ""),
-  h("div", { class: "meta" }, h("span", { class: "tag" }, e.vrsta), e.cijeli_dan ? null : h("span", {}, hm(new Date(e.pocetak))), h("span", {}, e.mjesto), h("span", {}, place(e))));
+  h("div", { class: "meta" }, h("span", { class: "tag" }, e.vrsta), e.cijeli_dan ? null : h("span", {}, hm(new Date(e.pocetak))), h("span", {}, e.mjesto), locSpan(e)));
 const drzavaLok = d => ({ "Hrvatska": "u Hrvatskoj", "Slovenija": "u Sloveniji", "Bosna i Hercegovina": "u Bosni i Hercegovini", "Srbija": "u Srbiji", "Crna Gora": "u Crnoj Gori", "Sjeverna Makedonija": "u Sjevernoj Makedoniji" })[d] || "u " + d;
 // Mali okvir za posjetitelje koji su došli izravno na jedan događaj (npr. s Googlea): što još ima na BisStageu.
 const discover = () => h("section", { class: "discover" },
@@ -1220,21 +1237,25 @@ const views = {
   },
 
   async dogadaji(_, alive) {
-    const st = filters.dogadaji, list = h("div", { class: "stack" }, loading());
+    const st = filters.dogadaji, list = h("div", { class: "stack" }, loading()), chips = h("div", { class: "chips" });
     $("main").replaceChildren(
       pageHead("Događaji", "Koncerti, festivali, tečajevi, jam sessioni i audicije u Hrvatskoj i regiji.", h("div", { class: "actions" },
         me?.admin ? h("a", { class: "btn quiet", href: "/kalendari" }, "Kalendari") : null,
         h("button", { class: "btn", type: "button", onclick: () => eventForm() }, "Dodaj događaj"))),
       h("div", { class: "tools" }, search("q-dogadaji", "Pretraži", st, "npr. jazz, Rijeka"), pick("v-dogadaji", "Vrsta", st, "vrsta", EVENT_TYPES), pick("d-dogadaji", "Država", st, "drzava", COUNTRIES)),
-      list);
+      chips, list);
     const rows = await q(upcoming().limit(LIMIT));
     if (!alive()) return;
     redraw = () => {
       const today = dayStart(new Date());
       const shown = rows.filter(e => (!st.vrsta || e.vrsta === st.vrsta) && (!st.drzava || e.drzava === st.drzava) && hit(st.q, e.naziv, e.opis, e.grad, e.mjesto));
+      // brze vrste: samo one koje trenutno imaju događaja
+      const types = EVENT_TYPES.filter(t => t === st.vrsta || rows.some(e => e.vrsta === t));
+      chips.replaceChildren(...(types.length > 1 ? ["", ...types] : []).map(t => h("button", { class: "chip", type: "button", "aria-pressed": String((st.vrsta || "") === t),
+        onclick: () => { st.vrsta = t; const sel = $("v-dogadaji"); if (sel) sel.value = t; redraw(); } }, t || "Sve")));
       const groups = new Map();
       shown.forEach(e => { const k = dayLabel(e, today); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); });
-      fill(list, [...groups].map(([k, es]) => h("section", { class: "day-group" }, h("h2", {}, k), h("div", { class: "rows" }, es.map(eventRow)))),
+      fill(list, [...groups].map(([k, es]) => h("section", { class: "day-group" }, h("h2", { class: ["U tijeku", "Danas", "Sutra"].includes(k) ? "soon" : null }, k), h("div", { class: "rows" }, es.map(eventRow)))),
         rows.length ? emptyBox("Nema takvih događaja", "Promijeni pretragu ili filtre.") : emptyBox("Još nema najavljenih događaja", "Organiziraš koncert, tečaj ili jam session? Dodaj ga."));
     };
     redraw();
@@ -1533,7 +1554,7 @@ const views = {
     if (!alive()) return;
     if (o) setTitle(o.naslov);
     $("main").replaceChildren(h("a", { class: "back", href: "/oglasi" }, "Natrag na oglasnik"), !o ? emptyBox("Ovaj oglas više ne postoji", "Možda je prodano. Pogledaj ostale oglase.") :
-      h("div", { class: "stack" }, metaHead(o.naslov, [h("span", {}, o.kategorija), h("span", {}, o.stanje), h("span", {}, place(o)), authorLink(o.autor), h("span", {}, date(o.created_at))], h("div", { class: "value big" }, price(o))),
+      h("div", { class: "stack" }, metaHead(o.naslov, [h("span", {}, o.kategorija), h("span", {}, o.stanje), locSpan(o), authorLink(o.autor), ago(o.created_at)], h("div", { class: "value big" }, price(o))),
         h("article", { class: "post" }, adBody(o))));
   },
 
@@ -1625,7 +1646,7 @@ const views = {
     if (!alive()) return;
     if (o) setTitle(o.naslov);
     $("main").replaceChildren(h("a", { class: "back", href: "/poslovi" }, "Natrag na burzu poslova"), !o ? emptyBox("Ovaj posao više ne postoji", "Pogledaj ostale poslove.") :
-      h("div", { class: "stack" }, metaHead(o.naslov, [h("span", {}, o.vrsta), h("span", {}, place(o)), o.rok ? h("span", {}, "Rok: " + day(o.rok)) : null, authorLink(o.autor), h("span", {}, date(o.created_at))], h("div", { class: "value big" }, o.honorar || "Po dogovoru")),
+      h("div", { class: "stack" }, metaHead(o.naslov, [h("span", {}, o.vrsta), locSpan(o), o.rok ? h("span", {}, "Rok: " + day(o.rok)) : null, authorLink(o.autor), ago(o.created_at)], h("div", { class: "value big" }, o.honorar || "Po dogovoru")),
         h("article", { class: "post" }, jobBody(o))));
   },
 

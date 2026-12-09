@@ -730,3 +730,17 @@ main.wrap > .pb-lists { display: grid; gap: 40px; }
 :is([data-sec=oglasi], [data-sec=poslovi], [data-sec=forum], [data-sec=ocjene], [data-sec=dogadaji], [data-sec=glazbenici], [data-sec=prostori]) .nav a[aria-current="page"]::before {
   content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; vertical-align: 1px;
   background: var(--sec); box-shadow: 0 0 6px var(--sec); }
+
+/* Podaci u popisima: točkice između podataka, pribadača ispred mjesta, oznaka "Novo", ikona instrumenta kad nema slike */
+.row .meta > :not(.tag):not(.saved-mark):not(:last-child)::after, .head-row .meta > :not(.tag):not(:last-child)::after { content: "·"; margin-left: 10px; color: var(--muted); opacity: .55; font-weight: 700; }
+.meta .loc { display: inline-flex; align-items: center; gap: 4px; }
+.meta .loc svg { flex: none; }
+.tag.new { background: #e3f5ea; color: #1d6b3a; margin-left: 8px; vertical-align: 3px; }
+@media (prefers-color-scheme: dark) { .tag.new { background: #183a26; color: #8be0a8; } }
+span.thumb.ph { font-size: 2rem; background: linear-gradient(135deg, #fff3cc, #ffe08a); }
+@media (prefers-color-scheme: dark) { span.thumb.ph { background: linear-gradient(135deg, #3a3214, #5a4a12); } }
+.tag.wait { background: #e4edfb; color: #1f4fa3; margin-left: 8px; vertical-align: 3px; }
+@media (prefers-color-scheme: dark) { .tag.wait { background: #1b2c4d; color: #9cc0ff; } }
+/* Danas i Sutra na Događajima: u boji dijela, s lampicom */
+.day-group h2.soon { color: var(--sec, var(--accent)); display: flex; align-items: center; gap: 10px; }
+.day-group h2.soon::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 10px 3px rgba(255,59,48,.5); }
