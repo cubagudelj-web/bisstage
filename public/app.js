@@ -659,20 +659,29 @@ function gearLink(o) {
   return box;
 }
 
-/* Karta mjesta događaja: Google karte se učitavaju tek na klik (kolačići trećih strana). */
+/* Karta mjesta događaja: Google karte (kolačići trećih strana) učitavaju se tek na klik.
+   Posjetitelj može odabrati da se karte ubuduće prikazuju odmah; izbor se pamti u ovom pregledniku. */
+const MAPS_KEY = "bisstage-karte";
+const mapsAuto = () => { try { return localStorage.getItem(MAPS_KEY) === "da"; } catch { return false; } };
+const setMapsAuto = on => { try { on ? localStorage.setItem(MAPS_KEY, "da") : localStorage.removeItem(MAPS_KEY); } catch {} };
 function eventMap(e) {
   const addr = [e.mjesto, e.grad, e.drzava].filter(Boolean).join(", ");
   const open = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(addr);
   const box = h("div", { class: "map-box" });
-  const show = () => box.replaceChildren(h("iframe", { class: "map-frame", title: "Karta: " + addr, loading: "lazy", referrerpolicy: "no-referrer-when-downgrade",
-    src: "https://www.google.com/maps?q=" + encodeURIComponent(addr) + "&hl=hr&z=15&output=embed" }));
-  box.append(h("button", { type: "button", class: "map-cover", onclick: show },
-    h("span", { class: "map-pin", "aria-hidden": "true" }, "📍"),
-    h("b", {}, "Prikaži kartu"),
-    h("small", {}, addr),
-    h("small", { class: "map-note" }, "Karta se učitava s Google karata tek kad klikneš.")));
+  const toggle = h("button", { type: "button", class: "map-auto" });
+  const label = () => { toggle.textContent = mapsAuto() ? "Ne prikazuj karte odmah" : ""; toggle.hidden = !mapsAuto(); };
+  const show = () => { box.replaceChildren(h("iframe", { class: "map-frame", title: "Karta: " + addr, loading: "lazy", referrerpolicy: "no-referrer-when-downgrade",
+    src: "https://www.google.com/maps?q=" + encodeURIComponent(addr) + "&hl=hr&z=15&output=embed" })); label(); };
+  const always = h("input", { type: "checkbox", id: "map-always" });
+  const cover = () => box.replaceChildren(h("div", { class: "map-cover" },
+    h("button", { type: "button", class: "map-show", onclick: () => { if (always.checked) setMapsAuto(true); show(); } },
+      h("span", { class: "map-pin", "aria-hidden": "true" }, "📍"), h("b", {}, "Prikaži kartu"), h("small", {}, addr)),
+    h("label", { class: "map-always", for: "map-always" }, always, "Ubuduće prikazuj karte odmah"),
+    h("small", { class: "map-note" }, "Karta se učitava s Google karata.")));
+  toggle.addEventListener("click", () => { setMapsAuto(false); label(); cover(); });
+  if (mapsAuto()) show(); else { cover(); label(); }
   return h("section", { class: "map-section" }, h("h2", {}, "Kako doći"), box,
-    h("a", { class: "map-link", href: open, target: "_blank", rel: "noopener" }, "Otvori u Google kartama ↗"));
+    h("div", { class: "map-links" }, h("a", { class: "map-link", href: open, target: "_blank", rel: "noopener" }, "Otvori u Google kartama ↗"), toggle));
 }
 
 function adBody(o) {
@@ -1285,7 +1294,7 @@ const views = {
             e.izvor ? [h("dt", {}, "Organizator"), h("dd", {}, e.izvor)] : null,
             e.kalendar ? null : [h("dt", {}, "Objavio"), h("dd", {}, authorLink(e.autor))]),
           e.kalendar ? h("p", { class: "hint" }, "Događaj je preuzet iz organizatorova javnog kalendara. Provjeri pojedinosti kod organizatora.") : null,
-          e.poveznica ? h("div", {}, h("a", { class: "btn", href: e.poveznica, target: "_blank", rel: "noopener nofollow ugc" }, "Ulaznice i više informacija")) : null,
+          e.poveznica ? h("div", {}, h("a", { class: "btn", href: e.poveznica, target: "_blank", rel: "noopener nofollow ugc" }, ["Koncert", "Festival"].includes(e.vrsta) ? "Ulaznice i više informacija" : "Više informacija")) : null,
           h("p", { class: "prose" }, e.opis),
           eventMap(e),
           past ? null : h("div", { class: "actions" }, ...calLinks(e)),

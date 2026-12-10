@@ -744,3 +744,11 @@ span.thumb.ph { font-size: 2rem; background: linear-gradient(135deg, #fff3cc, #f
 /* Danas i Sutra na Događajima: u boji dijela, s lampicom */
 .day-group h2.soon { color: var(--sec, var(--accent)); display: flex; align-items: center; gap: 10px; }
 .day-group h2.soon::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 10px 3px rgba(255,59,48,.5); }
+/* Karta: gumb i kvačica "Ubuduće prikazuj karte odmah" */
+.map-cover { cursor: default; }
+.map-show { border: 0; background: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; font: inherit; color: inherit; padding: 4px; }
+.map-show:hover b { text-decoration: underline; }
+.map-always { display: inline-flex; align-items: center; gap: 8px; font-size: .9rem; font-weight: 600; cursor: pointer; margin-top: 6px; }
+.map-always input { width: 18px; height: 18px; accent-color: var(--accent); }
+.map-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; align-items: center; }
+.map-auto { border: 0; background: none; color: var(--muted); font: inherit; font-size: .85rem; text-decoration: underline; cursor: pointer; padding: 0; }
