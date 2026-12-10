@@ -1264,7 +1264,7 @@ const views = {
             e.izvor ? [h("dt", {}, "Organizator"), h("dd", {}, e.izvor)] : null,
             e.kalendar ? null : [h("dt", {}, "Objavio"), h("dd", {}, authorLink(e.autor))]),
           e.kalendar ? h("p", { class: "hint" }, "Događaj je preuzet iz organizatorova javnog kalendara. Provjeri pojedinosti kod organizatora.") : null,
-          e.poveznica ? h("div", {}, h("a", { class: "btn", href: e.poveznica, target: "_blank", rel: "noopener nofollow ugc" }, "Ulaznice i više informacija")) : null,
+          e.poveznica ? h("div", {}, h("a", { class: "btn", href: e.poveznica, target: "_blank", rel: "noopener nofollow ugc" }, ["Koncert", "Festival"].includes(e.vrsta) ? "Ulaznice i više informacija" : "Više informacija")) : null,
           h("p", { class: "prose" }, e.opis),
           eventMap(e),
           past ? null : h("div", { class: "actions" }, ...calLinks(e)),
