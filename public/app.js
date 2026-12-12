@@ -1863,6 +1863,8 @@ const views = {
     if (!alive()) return;
     setTitle("Moja oprema");
     const byId = new Map(all.map(g => [g.id, g]));
+    const thumb = g => g.slika ? h("img", { class: "mo-thumb", src: imgUrl(g.slika), alt: "", loading: "lazy" }) : h("span", { class: "mo-thumb empty", "aria-hidden": "true" }, "♪");
+    const nameCell = g => h("div", { class: "mo-name" }, thumb(g), h("div", {}, h("a", { href: "/oprema/" + g.id }, g.naziv), h("div", { class: "meta" }, h("span", {}, g.kategorija))));
     const mine = new Map(mineRows.map(r => [r.oprema, r.status]));
     const search = h("input", { id: "mo-q", type: "search", placeholder: "npr. SM57, Fender Stratocaster, Boss DS-1", autocomplete: "off", maxlength: 90 });
     const results = h("div", { class: "rows" }), listBox = h("div", { class: "stack" });
@@ -1885,7 +1887,7 @@ const views = {
       if (t.length < 2) { results.replaceChildren(); return; }
       const hits = all.filter(g => hit(t, g.naziv)).slice(0, 8);
       const exact = all.some(g => norm(g.naziv) === norm(t));
-      results.replaceChildren(...hits.map(g => h("div", { class: "row mo-row" }, h("div", {}, h("a", { href: "/oprema/" + g.id }, g.naziv), h("div", { class: "meta" }, h("span", {}, g.kategorija))), statusBtns(g))),
+      results.replaceChildren(...hits.map(g => h("div", { class: "row mo-row" }, nameCell(g), statusBtns(g))),
         exact ? null : h("div", { class: "row mo-row" }, h("div", {}, hits.length ? `Nije ni jedan od ovih?` : `„${t}” još nije u Ocjenama opreme.`),
           h("button", { class: "btn small", type: "button", onclick: () => addNew(t) }, `Dodaj „${t.length > 40 ? t.slice(0, 40) + "…" : t}”`)));
     }
@@ -1896,7 +1898,7 @@ const views = {
           const sel = h("select", { "aria-label": "Status za " + g.naziv, onchange: async () => {
             try { await setMojaOprema(g.id, sel.value, true); mine.set(g.id, sel.value); toast("Spremljeno"); } catch (x) { toast(errText(x)); sel.value = s; }
           } }, MO_STATUS.map(o => h("option", { value: o, selected: o === s }, o)));
-          return h("div", { class: "row mo-row" }, h("div", {}, h("a", { href: "/oprema/" + g.id }, g.naziv), h("div", { class: "meta" }, h("span", {}, g.kategorija))),
+          return h("div", { class: "row mo-row" }, nameCell(g),
             h("span", { class: "actions" }, sel, h("button", { class: "btn small quiet", type: "button", "aria-label": "Ukloni " + g.naziv, onclick: async () => {
               try { await setMojaOprema(g.id, "ukloni", true); mine.delete(g.id); drawList(); drawResults(); } catch (x) { toast(errText(x)); }
             } }, "Ukloni")));
