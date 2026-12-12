@@ -594,6 +594,11 @@ const bars = g => h("div", { class: "bars" }, CRIT.map(([k, l]) => h("div", { cl
   h("i", {}, h("b", { vars: { "--w": `${(Number(g[k]) || 0) / 5 * 100}%` } })), h("span", {}, g.broj_ocjena ? dec(g[k]) : "–"))));
 const scoreBox = g => h("div", { class: "score" }, g.broj_ocjena ? dec(g.prosjek) : "–", h("small", {}, plural(g.broj_ocjena || 0, "ocjena", "ocjene", "ocjena")));
 const gearCard = g => h("a", { class: "gear-card", href: "/oprema/" + g.id }, g.slika ? h("img", { class: "gear-img", src: imgUrl(g.slika), alt: "", loading: "lazy" }) : null, scoreBox(g), h("h3", {}, g.naziv), h("div", { class: "meta" }, h("span", {}, g.kategorija)), bars(g));
+// Kompaktni red opreme (profil, Moja oprema): mala sličica lijevo od naziva.
+const gearMini = g => h("a", { class: "row gear-mini", href: "/oprema/" + g.id },
+  h("span", { class: "mo-name" }, g.slika ? h("img", { class: "mo-thumb", src: imgUrl(g.slika), alt: "", loading: "lazy" }) : h("span", { class: "mo-thumb empty", "aria-hidden": "true" }, "♪"),
+    h("span", {}, h("strong", {}, g.naziv), h("span", { class: "meta" }, h("span", {}, g.kategorija)))),
+  h("span", { class: "gm-score" }, g.broj_ocjena ? "★ " + dec(g.prosjek) : ""));
 // Spominjanje opreme u tekstu (forum): naziv modela iz ocjena opreme postaje poveznica na njegovu stranicu.
 let gearMatcher = null;
 async function loadGearMatcher() {
@@ -2173,8 +2178,8 @@ const views = {
       rc && (gear.length || own) ? h("section", { class: "stack" },
         h("div", { class: "head-row" }, h("h2", {}, own ? "Moja oprema" : "Oprema"), own ? h("a", { class: "btn small quiet", href: "/moja-oprema" }, gear.length ? "Uredi moju opremu" : "Dodaj opremu") : null),
         !gear.length ? emptyBox(null, "Dodaj instrumente i opremu koju koristiš, da drugi vide na čemu sviraš.") : null,
-        using.length ? [h("h3", { class: "sub" }, "Koristi" + (own ? "m" : "")), h("div", { class: "gear" }, using.map(gearCard))] : null,
-        had.length ? [h("h3", { class: "sub" }, own ? "Prije sam imao" : "Prije je imao"), h("div", { class: "gear" }, had.map(gearCard))] : null) : null,
+        using.length ? [h("h3", { class: "sub" }, "Koristi" + (own ? "m" : "")), h("div", { class: "rows" }, using.map(gearMini))] : null,
+        had.length ? [h("h3", { class: "sub" }, own ? "Prije sam imao" : "Prije je imao"), h("div", { class: "rows" }, had.map(gearMini))] : null) : null,
       sec("Oglasi", featFirst(og).map(o => adRow(o, "a", "/oglas/" + o.id)), "Nema aktivnih oglasa."),
       po.length ? sec("Poslovi", po.map(o => jobRow(o, "a", "/posao/" + o.id)), "") : null,
       ev.length ? sec("Nadolazeći događaji", ev.map(eventRow), "") : null,

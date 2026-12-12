@@ -743,3 +743,8 @@ h3.sub { font-size: 1rem; font-weight: 700; color: var(--muted); margin-top: 4px
 .mo-name { display: flex; gap: 12px; align-items: center; min-width: 0; }
 .mo-thumb { width: 52px; height: 52px; flex: none; border-radius: 8px; object-fit: cover; background: var(--rule); }
 .mo-thumb.empty { display: grid; place-items: center; color: var(--muted); font-size: 1.3rem; }
+.gear-mini { align-items: center; }
+.gear-mini:hover strong { color: var(--accent); }
+.gear-mini strong { display: block; font-weight: 700; overflow-wrap: anywhere; }
+.gear-mini .meta { display: block; }
+.gm-score { font-weight: 700; white-space: nowrap; color: var(--muted); }
