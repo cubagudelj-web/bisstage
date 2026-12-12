@@ -733,3 +733,10 @@ main.wrap > .pb-lists { display: grid; gap: 40px; }
 /* Spominjanje opreme u forumu */
 .gear-mention { color: var(--accent); text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; font-weight: 600; }
 .gear-mention:hover { text-decoration-style: solid; }
+/* Moja oprema */
+.mo-row { align-items: center; }
+.mo-row .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+.mo-row select { width: auto; }
+.owners { display: flex; flex-wrap: wrap; gap: 10px 18px; }
+h3.sub { font-size: 1rem; font-weight: 700; color: var(--muted); margin-top: 4px; }
+@media (max-width: 560px) { .mo-row { grid-template-columns: 1fr; } .mo-row .actions { justify-content: flex-start; } }

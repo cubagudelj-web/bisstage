@@ -644,6 +644,31 @@ async function hasGearLink() {
   }
   return gearLinkOK;
 }
+// "Moja oprema" (SQL 30): popis opreme koju korisnik koristi ili je nekad imao.
+let mojaOK = null;
+function hasMojaOprema() {
+  if (mojaOK === null) mojaOK = sb.from("moja_oprema").select("id").limit(1).then(({ error }) => !error, () => false);
+  return mojaOK;
+}
+const MO_STATUS = ["Koristim", "Imao sam"];
+async function setMojaOprema(opremaId, status, current) {
+  if (status === "ukloni") { if (current) await q(sb.from("moja_oprema").delete().eq("oprema", opremaId).eq("korisnik", uid())); return; }
+  if (current) await q(sb.from("moja_oprema").update({ status }).eq("oprema", opremaId).eq("korisnik", uid()));
+  else await q(sb.from("moja_oprema").insert({ oprema: opremaId, status }));
+}
+// Dodavanje novog modela u Ocjene opreme (vraća id); ako već postoji isti naziv, vraća taj.
+async function addGearModel(naziv, kategorija) {
+  naziv = naziv.replace(/\s+/g, " ").trim();
+  try {
+    const [r] = await q(sb.from("oprema").insert({ naziv, kategorija }).select("id"));
+    return r.id;
+  } catch (e) {
+    if (e?.code !== "23505") throw e;
+    const [r] = await q(sb.from("oprema").select("id").ilike("naziv", naziv.replace(/[%_\\]/g, "\\$&")).limit(1));
+    if (r) return r.id;
+    throw new UserError("Oprema s tim nazivom već postoji.");
+  }
+}
 const rijeci = t => norm(t).replace(/[^0-9a-z]+/g, " ").trim().split(" ").filter(Boolean);
 function matchGear(naslov, list) {
   const w = new Set(rijeci(naslov)); let best = null, bn = 0;
@@ -1502,13 +1527,32 @@ const views = {
 
   async oprema(id, alive) {
     const box = h("div", { class: "stack" }, loading()), list = h("div", { class: "stack" }), ads = h("div", { class: "stack" });
-    $("main").replaceChildren(h("a", { class: "back", href: "/ocjene" }, "Natrag na ocjene"), box, ads, list);
+    const owners0 = h("div");
+    $("main").replaceChildren(h("a", { class: "back", href: "/ocjene" }, "Natrag na ocjene"), box, ads, owners0, list);
     const [g] = await q(sb.from("oprema_pregled").select("*").eq("id", id).limit(1));
     if (!g) { if (alive()) box.replaceChildren(emptyBox("Ova oprema više ne postoji", "Vrati se na ocjene.")); return; }
-    const rs = await q(sb.from("recenzije").select("*").eq("oprema", id).order("created_at", { ascending: false }));
-    await loadNames(rs.map(r => r.autor));
+    const [rs, mo] = await Promise.all([
+      q(sb.from("recenzije").select("*").eq("oprema", id).order("created_at", { ascending: false })),
+      hasMojaOprema().then(ok => ok ? q(sb.from("moja_oprema").select("korisnik,status,created_at").eq("oprema", id).order("created_at")).catch(() => null) : null)]);
+    await loadNames([...rs.map(r => r.autor), ...(mo || []).map(m => m.korisnik)]);
     if (!alive()) return;
     const mine = rs.find(r => r.autor === uid());
+    const myMo = mo?.find(m => m.korisnik === uid());
+    const owners = h("div", { class: "stack" });
+    const imam = () => {
+      if (needLogin()) return;
+      openForm({ title: myMo ? "Moja oprema" : "Dodaj u moju opremu", submit: "Spremi", done: "Moja oprema je spremljena", values: { status: myMo?.status || "Koristim" },
+        fields: [{ name: "status", label: g.naziv, options: [["Koristim", "Koristim ga"], ["Imao sam", "Imao sam ga (prodao ili više ne koristim)"], ...(myMo ? [["ukloni", "Ukloni s mog popisa"]] : [])], required: true,
+          hint: "Vidi se na tvom javnom profilu." }],
+        save: v => setMojaOprema(id, v.status, myMo) });
+    };
+    if (mo) {
+      const using = mo.filter(m => m.status === "Koristim"), had = mo.filter(m => m.status !== "Koristim");
+      owners.replaceChildren(h("h2", {}, using.length ? `Tko ovo koristi (${using.length})` : "Tko ovo koristi"),
+        using.length ? h("div", { class: "owners" }, using.map(m => authorLink(m.korisnik))) : h("p", { class: "hint" }, "Još nitko nije dodao ovaj model u svoju opremu. ", h("a", { href: "#", onclick: e => { e.preventDefault(); imam(); } }, "Koristiš ga?")),
+        had.length ? h("p", { class: "hint" }, "Imali su ga: ", ...had.flatMap((m, i) => [i ? ", " : "", h("a", { href: "/korisnik/" + m.korisnik }, nameOf(m.korisnik))])) : null);
+    }
+    owners0.replaceWith(owners);
     // Oglasi za ovaj model (ako je pokrenut SQL 24).
     (async () => {
       if (!(await hasGearLink())) return;
@@ -1523,17 +1567,21 @@ const views = {
     const rate = () => {
       if (needLogin()) return;
       const nums = ["1", "2", "3", "4", "5"];
-      openForm({ title: mine ? "Promijeni ocjenu" : "Ocijeni opremu", submit: "Spremi ocjenu", done: "Ocjena je spremljena", values: mine || {},
+      openForm({ title: mine ? "Promijeni ocjenu" : "Ocijeni opremu", submit: "Spremi ocjenu", done: "Ocjena je spremljena",
         fields: [[{ name: "zvuk", label: "Zvuk", options: nums, placeholder: "Odaberi", required: true }, { name: "izrada", label: "Izrada", options: nums, placeholder: "Odaberi", required: true }],
           { name: "vrijednost", label: "Vrijednost za novac", options: nums, placeholder: "Odaberi", required: true },
-          { name: "tekst", label: "Tvoje iskustvo", type: "textarea", required: true }],
-        save: v => {
+          { name: "tekst", label: "Tvoje iskustvo", type: "textarea", required: true },
+          ...(mo ? [{ name: "koristim", label: "Moja oprema", type: "checks", options: ["Ovu opremu i dalje koristim"] }] : [])],
+        values: { ...(mine || {}), koristim: myMo?.status === "Imao sam" ? [] : ["Ovu opremu i dalje koristim"] },
+        save: async v => {
           const row = { zvuk: +v.zvuk, izrada: +v.izrada, vrijednost: +v.vrijednost, tekst: v.tekst };
-          return mine ? q(sb.from("recenzije").update(row).eq("id", mine.id)) : q(sb.from("recenzije").insert({ oprema: id, ...row }));
+          await (mine ? q(sb.from("recenzije").update(row).eq("id", mine.id)) : q(sb.from("recenzije").insert({ oprema: id, ...row })));
+          if (mo) await setMojaOprema(id, v.koristim?.length ? "Koristim" : "Imao sam", myMo).catch(() => {});
         } });
     };
     setTitle(g.naziv);
-    box.replaceChildren(metaHead(g.naziv, [h("span", {}, g.kategorija)], h("button", { class: "btn", type: "button", onclick: rate }, mine ? "Promijeni ocjenu" : "Ocijeni")),
+    box.replaceChildren(metaHead(g.naziv, [h("span", {}, g.kategorija)], h("div", { class: "actions" }, h("button", { class: "btn", type: "button", onclick: rate }, mine ? "Promijeni ocjenu" : "Ocijeni"),
+        mo ? h("button", { class: "btn quiet", type: "button", onclick: imam }, myMo ? (myMo.status === "Koristim" ? "✓ Koristim" : "✓ Imao sam") : "Imam ovo") : null)),
       g.slika ? h("button", { type: "button", class: "thumb-btn gear-hero", "aria-label": "Povećaj fotografiju", onclick: () => openGallery([g.slika], 0, g.naziv) }, h("img", { src: imgUrl(g.slika), alt: g.naziv })) : null,
       h("div", { class: "post" }, scoreBox(g), bars(g), h("div", { class: "actions" },
         canEdit(g) ? h("button", { class: "btn small quiet", type: "button", onclick: () => openForm({ title: g.slika ? "Promijeni fotografiju" : "Dodaj fotografiju", submit: "Spremi fotografiju", done: "Fotografija je spremljena",
@@ -1805,6 +1853,97 @@ const views = {
       h("div", { class: "actions" }, h("button", { class: "btn quiet", type: "button", onclick: () => preview().catch(e => toast(errText(e))) }, "Pregledaj")),
       out);
   },
+  async "moja-oprema"(_, alive) {
+    if (!session) { needLogin(); return; }
+    $("main").replaceChildren(loading());
+    if (!(await hasMojaOprema())) { if (alive()) $("main").replaceChildren(emptyBox("Moja oprema još nije uključena", "Administrator treba pokrenuti SQL korak 30.")); return; }
+    const [all, mineRows] = await Promise.all([
+      q(sb.from("oprema_pregled").select("id,naziv,kategorija,slika").order("naziv").limit(3000)),
+      q(sb.from("moja_oprema").select("oprema,status,created_at").eq("korisnik", uid()).order("created_at", { ascending: false }))]);
+    if (!alive()) return;
+    setTitle("Moja oprema");
+    const byId = new Map(all.map(g => [g.id, g]));
+    const mine = new Map(mineRows.map(r => [r.oprema, r.status]));
+    const search = h("input", { id: "mo-q", type: "search", placeholder: "npr. SM57, Fender Stratocaster, Boss DS-1", autocomplete: "off", maxlength: 90 });
+    const results = h("div", { class: "rows" }), listBox = h("div", { class: "stack" });
+    const statusBtns = g => mine.has(g.id) ? h("span", { class: "tag" }, "✓ " + mine.get(g.id))
+      : h("span", { class: "actions" }, MO_STATUS.map(s => h("button", { class: "btn small" + (s === "Koristim" ? "" : " quiet"), type: "button", onclick: async ev => {
+          ev.target.disabled = true;
+          try { await setMojaOprema(g.id, s, false); mine.set(g.id, s); toast(`Dodano: ${g.naziv}`); drawList(); drawResults(); }
+          catch (x) { toast(errText(x)); ev.target.disabled = false; }
+        } }, s)));
+    const addNew = naziv => openForm({ title: "Dodaj novi model", submit: "Dodaj", done: "Model je dodan u tvoju opremu i u Ocjene opreme",
+      values: { naziv, status: "Koristim" },
+      fields: [{ name: "naziv", label: "Proizvođač i model", required: true, max: 90, min_len: 2, hint: "Npr. „Shure SM57”, „Fender Player Stratocaster”, „Boss DS-1”." },
+        [{ name: "kategorija", label: "Kategorija", options: GEAR_CATS, placeholder: "Odaberi", required: true }, { name: "status", label: "Status", options: MO_STATUS, required: true }]],
+      save: async v => {
+        const gid = await addGearModel(v.naziv, v.kategorija);
+        await setMojaOprema(gid, v.status, mine.has(gid));
+      } });
+    function drawResults() {
+      const t = search.value.trim();
+      if (t.length < 2) { results.replaceChildren(); return; }
+      const hits = all.filter(g => hit(t, g.naziv)).slice(0, 8);
+      const exact = all.some(g => norm(g.naziv) === norm(t));
+      results.replaceChildren(...hits.map(g => h("div", { class: "row mo-row" }, h("div", {}, h("a", { href: "/oprema/" + g.id }, g.naziv), h("div", { class: "meta" }, h("span", {}, g.kategorija))), statusBtns(g))),
+        exact ? null : h("div", { class: "row mo-row" }, h("div", {}, hits.length ? `Nije ni jedan od ovih?` : `„${t}” još nije u Ocjenama opreme.`),
+          h("button", { class: "btn small", type: "button", onclick: () => addNew(t) }, `Dodaj „${t.length > 40 ? t.slice(0, 40) + "…" : t}”`)));
+    }
+    function drawList() {
+      const rows = [...mine.entries()].map(([gid, s]) => [byId.get(gid), s]).filter(([g]) => g);
+      listBox.replaceChildren(h("h2", {}, `Na mom popisu (${rows.length})`),
+        rows.length ? h("div", { class: "rows" }, rows.map(([g, s]) => {
+          const sel = h("select", { "aria-label": "Status za " + g.naziv, onchange: async () => {
+            try { await setMojaOprema(g.id, sel.value, true); mine.set(g.id, sel.value); toast("Spremljeno"); } catch (x) { toast(errText(x)); sel.value = s; }
+          } }, MO_STATUS.map(o => h("option", { value: o, selected: o === s }, o)));
+          return h("div", { class: "row mo-row" }, h("div", {}, h("a", { href: "/oprema/" + g.id }, g.naziv), h("div", { class: "meta" }, h("span", {}, g.kategorija))),
+            h("span", { class: "actions" }, sel, h("button", { class: "btn small quiet", type: "button", "aria-label": "Ukloni " + g.naziv, onclick: async () => {
+              try { await setMojaOprema(g.id, "ukloni", true); mine.delete(g.id); drawList(); drawResults(); } catch (x) { toast(errText(x)); }
+            } }, "Ukloni")));
+        })) : emptyBox(null, "Još ništa. Potraži model iznad i dodaj ga."));
+    }
+    search.addEventListener("input", drawResults);
+    $("main").replaceChildren(h("div", { class: "stack" },
+      pageHead("Moja oprema", "Instrumenti i oprema koju koristiš ili si nekad imao. Vidi se na tvom javnom profilu."),
+      h("div", { class: "actions" }, h("a", { class: "btn small quiet", href: "/korisnik/" + uid() }, "Moj javni profil")),
+      h("label", { class: "field", for: "mo-q" }, "Potraži model", search), results, listBox));
+    drawList();
+    search.focus();
+  },
+
+  async "novi-modeli"(_, alive) {
+    if (!me?.admin) { $("main").replaceChildren(emptyBox("Samo za administratora", "")); return; }
+    $("main").replaceChildren(loading());
+    let rows;
+    try { rows = await q(sb.from("oprema_pregled").select("*").eq("provjereno", false).order("created_at", { ascending: false }).limit(200)); }
+    catch { if (alive()) $("main").replaceChildren(emptyBox("Potreban je SQL korak 30", "Pokreni 30-moja-oprema.sql u Supabaseu.")); return; }
+    const all = await q(sb.from("oprema_pregled").select("id,naziv").order("naziv").limit(3000));
+    await loadNames(rows.map(g => g.autor));
+    if (!alive()) return;
+    setTitle("Novi modeli");
+    const ok = async g => { await q(sb.from("oprema").update({ provjereno: true }).eq("id", g.id)); toast("Označeno kao provjereno"); refresh(); };
+    const edit = g => openForm({ title: "Uredi model", submit: "Spremi i označi provjerenim", done: "Spremljeno",
+      values: { naziv: g.naziv, kategorija: GEAR_CATS.includes(g.kategorija) ? g.kategorija : gearCat(g.kategorija, g.naziv) },
+      fields: [{ name: "naziv", label: "Proizvođač i model", required: true, max: 90, min_len: 2 }, { name: "kategorija", label: "Kategorija", options: GEAR_CATS, required: true }],
+      save: async v => {
+        try { await q(sb.from("oprema").update({ naziv: v.naziv.replace(/\s+/g, " ").trim(), kategorija: v.kategorija, provjereno: true }).eq("id", g.id)); }
+        catch (e) { if (e?.code === "23505") throw new UserError("Model s tim nazivom već postoji. Umjesto toga ga spoji s njim."); throw e; }
+      } });
+    const merge = g => openForm({ title: "Spoji s postojećim modelom", submit: "Spoji", done: "Modeli su spojeni",
+      fields: [{ name: "novi", label: `„${g.naziv}” je isto što i:`, options: all.filter(x => x.id !== g.id).map(x => [x.id, x.naziv]), placeholder: "Odaberi model", required: true,
+        hint: "Ocjene, „Moja oprema” i oglasi prelaze na odabrani model, a ovaj se briše." }],
+      save: v => q(sb.rpc("spoji_opremu", { p_stari: g.id, p_novi: v.novi })) });
+    $("main").replaceChildren(h("div", { class: "stack" },
+      pageHead("Novi modeli za provjeru", "Oprema koju su korisnici dodali. Ispravi naziv ili kategoriju, spoji duplikate ili označi da je u redu."),
+      rows.length ? h("div", { class: "rows" }, rows.map(g => h("div", { class: "row mo-row" },
+        h("div", {}, h("a", { href: "/oprema/" + g.id }, g.naziv), h("div", { class: "meta" }, h("span", {}, g.kategorija), authorLink(g.autor), h("span", {}, date(g.created_at)), g.broj_ocjena ? h("span", {}, plural(g.broj_ocjena, "ocjena", "ocjene", "ocjena")) : null)),
+        h("span", { class: "actions" },
+          h("button", { class: "btn small", type: "button", onclick: () => ok(g).catch(x => toast(errText(x))) }, "U redu"),
+          h("button", { class: "btn small quiet", type: "button", onclick: () => edit(g) }, "Uredi"),
+          h("button", { class: "btn small quiet", type: "button", onclick: () => merge(g) }, "Spoji s…"),
+          delBtn(g, async () => { await removeSlike(g.slika ? [g.slika] : []); await q(sb.from("oprema").delete().eq("id", g.id)); }))))) : emptyBox("Sve je provjereno", "Nema novih modela.")));
+  },
+
   async "uvoz-dogadaja"(_, alive) {
     if (!me?.admin) { go("/"); return; }
     const ta = h("textarea", { id: "uvoz-csv", rows: 10, spellcheck: "false", placeholder: "naziv;vrsta;datum;vrijeme;mjesto;grad;drzava;poveznica;organizator;ulaz;opis\nSenidah;Koncert;2027-03-06;20:00;Arena Varaždin;Varaždin;Hrvatska;https://www.eventim.hr/...;TIPO marketing;;Koncert Senidah u Varaždinu." });
@@ -2013,11 +2152,13 @@ const views = {
       q(sb.from("teme_pregled").select("*").eq("autor", id).order("created_at", { ascending: false }).limit(100)),
       q(upcoming().eq("autor", id).limit(50)),
       q(sb.from("izvodaci").select(IZV_JAVNO).eq("autor", id).limit(10)).catch(() => []),
-      q(sb.from("recenzije").select("oprema,created_at").eq("autor", id).order("created_at", { ascending: false }).limit(100)).catch(() => []),
+      hasMojaOprema().then(ok => ok ? q(sb.from("moja_oprema").select("oprema,status,created_at").eq("korisnik", id).order("created_at", { ascending: false }).limit(150)).catch(() => null) : null),
     ]);
-    const gear = rc.length ? await q(sb.from("oprema_pregled").select("*").in("id", rc.map(r => r.oprema))).catch(() => []) : [];
-    const gOrder = new Map(rc.map((r, i) => [r.oprema, i]));
+    const gearList = rc || []; // bez SQL 30 nema popisa
+    const gear = gearList.length ? await q(sb.from("oprema_pregled").select("*").in("id", gearList.map(r => r.oprema))).catch(() => []) : [];
+    const gOrder = new Map(gearList.map((r, i) => [r.oprema, i])), gStatus = new Map(gearList.map(r => [r.oprema, r.status]));
     gear.sort((x, y) => gOrder.get(x.id) - gOrder.get(y.id));
+    const using = gear.filter(g => gStatus.get(g.id) === "Koristim"), had = gear.filter(g => gStatus.get(g.id) !== "Koristim");
     if (!alive()) return;
     if (!p) { $("main").replaceChildren(emptyBox("Ovaj korisnik više ne postoji", "Možda je izbrisao račun.")); return; }
     nameCache.set(p.id, p.ime); avatarCache.set(p.id, p.slika || null);
@@ -2025,10 +2166,13 @@ const views = {
     const own = session && uid() === p.id;
     const sec = (title, items, empty) => h("section", { class: "stack" }, h("h2", {}, title), items.length ? h("div", { class: "rows" }, items) : emptyBox(null, empty));
     $("main").replaceChildren(...[
-      h("div", { class: "profile-head" }, avatar(p.id, "xl"), pageHead(p.ime, `Član od ${["siječnja","veljače","ožujka","travnja","svibnja","lipnja","srpnja","kolovoza","rujna","listopada","studenoga","prosinca"][new Date(p.created_at).getMonth()]} ${new Date(p.created_at).getFullYear()}. · ${plural(og.length, "oglas", "oglasa", "oglasa")} · ${plural(te.length, "tema", "teme", "tema")} na forumu${gear.length ? " · " + plural(gear.length, "ocjena opreme", "ocjene opreme", "ocjena opreme") : ""}`)),
+      h("div", { class: "profile-head" }, avatar(p.id, "xl"), pageHead(p.ime, `Član od ${["siječnja","veljače","ožujka","travnja","svibnja","lipnja","srpnja","kolovoza","rujna","listopada","studenoga","prosinca"][new Date(p.created_at).getMonth()]} ${new Date(p.created_at).getFullYear()}. · ${plural(og.length, "oglas", "oglasa", "oglasa")} · ${plural(te.length, "tema", "teme", "tema")} na forumu${using.length ? " · koristi " + plural(using.length, "komad opreme", "komada opreme", "komada opreme") : ""}`)),
       iz.length ? h("section", { class: "stack" }, h("h2", {}, "U imeniku glazbenika"), h("div", { class: "muz-grid" }, iz.map(muzCard))) : null,
-      gear.length ? h("section", { class: "stack" }, h("h2", {}, own ? "Moja oprema" : "Oprema"), h("p", { class: "hint" }, own ? "Oprema koju si ocijenio. Ocijeni i ostalo što koristiš." : "Oprema koju koristi i ocijenio je."), h("div", { class: "gear" }, gear.map(gearCard)))
-        : own ? h("section", { class: "stack" }, h("h2", {}, "Moja oprema"), emptyBox(null, "Ocijeni opremu koju koristiš i pojavit će se ovdje, da drugi vide na čemu sviraš.")) : null,
+      rc && (gear.length || own) ? h("section", { class: "stack" },
+        h("div", { class: "head-row" }, h("h2", {}, own ? "Moja oprema" : "Oprema"), own ? h("a", { class: "btn small quiet", href: "/moja-oprema" }, gear.length ? "Uredi moju opremu" : "Dodaj opremu") : null),
+        !gear.length ? emptyBox(null, "Dodaj instrumente i opremu koju koristiš, da drugi vide na čemu sviraš.") : null,
+        using.length ? [h("h3", { class: "sub" }, "Koristi" + (own ? "m" : "")), h("div", { class: "gear" }, using.map(gearCard))] : null,
+        had.length ? [h("h3", { class: "sub" }, own ? "Prije sam imao" : "Prije je imao"), h("div", { class: "gear" }, had.map(gearCard))] : null) : null,
       sec("Oglasi", featFirst(og).map(o => adRow(o, "a", "/oglas/" + o.id)), "Nema aktivnih oglasa."),
       po.length ? sec("Poslovi", po.map(o => jobRow(o, "a", "/posao/" + o.id)), "") : null,
       ev.length ? sec("Nadolazeći događaji", ev.map(eventRow), "") : null,
@@ -2067,9 +2211,10 @@ const views = {
       avatarEditor(),
       h("label", { class: "check", for: "r-obavijesti" }, notif, h("span", {}, "Pošalji mi e-poruku kad netko odgovori na moju temu na forumu")),
       h("label", { class: "check", for: "r-pretrage" }, notifS, h("span", {}, "Pošalji mi e-poruku kad se pojavi novi oglas za moje spremljene pretrage")),
-      me?.admin ? h("p", {}, h("span", { class: "tag" }, "Administrator"), " Možeš brisati sve objave. ", h("a", { href: "/prijave" }, reportCount ? `Otvorene prijave: ${reportCount}` : "Pregled prijava"), " · ", h("a", { href: "/kalendari" }, "Kalendari događaja"), " · ", h("a", { href: "/duplikati" }, "Duplikati događaja"), " · ", h("a", { href: "/statistika" }, "Statistika")) : null,
+      me?.admin ? h("p", {}, h("span", { class: "tag" }, "Administrator"), " Možeš brisati sve objave. ", h("a", { href: "/prijave" }, reportCount ? `Otvorene prijave: ${reportCount}` : "Pregled prijava"), " · ", h("a", { href: "/kalendari" }, "Kalendari događaja"), " · ", h("a", { href: "/duplikati" }, "Duplikati događaja"), " · ", h("a", { href: "/statistika" }, "Statistika"), " · ", h("a", { href: "/novi-modeli" }, "Novi modeli opreme")) : null,
       h("div", { class: "actions" },
         h("a", { class: "btn quiet", href: "/korisnik/" + uid() }, "Moj javni profil"),
+        h("a", { class: "btn quiet", href: "/moja-oprema" }, "Moja oprema"),
         h("a", { class: "btn quiet", href: "/zaboravljena-lozinka" }, "Promijeni lozinku"),
         h("button", { class: "btn danger", type: "button", onclick: async () => { await sb.auth.signOut(); go("/"); toast("Odjavljen si"); } }, "Odjavi se")),
       h("details", { class: "danger-zone" }, h("summary", {}, "Izbriši račun"),
@@ -2235,7 +2380,7 @@ function authPage(title, text, fields, submitLabel, run, links = [], google = tr
 /* ------------------------------------------------------------------ */
 /* Usmjeravanje i pokretanje                                           */
 /* ------------------------------------------------------------------ */
-const NAV_OF = { prostor: "prostori", glazbenik: "glazbenici", dogadaj: "dogadaji", tema: "forum", oprema: "ocjene", oglas: "oglasi", posao: "poslovi", prijava: "account", registracija: "account", racun: "account", prijave: "account", kalendari: "dogadaji", statistika: "account", "uvoz-dogadaja": "dogadaji", duplikati: "dogadaji", "uvoz-opreme": "ocjene" };
+const NAV_OF = { prostor: "prostori", glazbenik: "glazbenici", dogadaj: "dogadaji", tema: "forum", oprema: "ocjene", oglas: "oglasi", posao: "poslovi", prijava: "account", registracija: "account", racun: "account", prijave: "account", kalendari: "dogadaji", statistika: "account", "uvoz-dogadaja": "dogadaji", duplikati: "dogadaji", "uvoz-opreme": "ocjene", "moja-oprema": "account", "novi-modeli": "ocjene" };
 
 const TITLE = "BisStage – glazbeni oglasnik, koncerti, glazbenici i forum";
 const SECTION_TITLE = {
