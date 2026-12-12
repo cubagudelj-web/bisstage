@@ -48,6 +48,7 @@ Tajni ključ (`sb_secret_` ili `service_role`) nikada ne ide u ovaj repozitorij.
 29. Zatim `supabase/28-glazbenici.sql` (imenik glazbenika i bendova).
 30. Zatim `supabase/29-prostori-usluge.sql` (rubrika Prostori i usluge).
 31. Zatim `supabase/30-moja-oprema.sql` (Moja oprema, provjera novih modela i spajanje duplikata).
+32. Zatim `supabase/31-poruke.sql` (privatne poruke, blokiranje i obavijesti e-poštom o novim porukama).
 
 ### Zaštita od botova (Cloudflare Turnstile)
 1. Cloudflare → **Turnstile** → **Add widget**, hostname `bisstage.com`, način **Managed**.

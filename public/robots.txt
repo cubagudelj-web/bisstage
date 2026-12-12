@@ -9,6 +9,8 @@ Disallow: /uvoz-dogadaja
 Disallow: /uvoz-opreme
 Disallow: /moja-oprema
 Disallow: /novi-modeli
+Disallow: /poruke
+Disallow: /razgovor/
 # Cloudflareove interne adrese (npr. zaštita e-mail adresa) nisu stranice za tražilice.
 Disallow: /cdn-cgi/
 

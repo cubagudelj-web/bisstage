@@ -748,3 +748,27 @@ h3.sub { font-size: 1rem; font-weight: 700; color: var(--muted); margin-top: 4px
 .gear-mini strong { display: block; font-weight: 700; overflow-wrap: anywhere; }
 .gear-mini .meta { display: block; }
 .gm-score { font-weight: 700; white-space: nowrap; color: var(--muted); }
+/* Poruke */
+.msgs { position: relative; display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 999px; border: 1px solid var(--rule); color: var(--fg); flex: none; margin-left: auto; text-decoration: none; }
+.msgs:hover { background: var(--accent-soft); }
+.msgs + .account { margin-left: 0; }
+.msgs .badge, .conv .badge { background: #e5484d; color: #fff; font-size: .72rem; font-weight: 700; min-width: 19px; height: 19px; border-radius: 10px; display: inline-grid; place-items: center; padding: 0 5px; }
+.msgs .badge { position: absolute; top: -5px; right: -5px; }
+@media (max-width: 1180px) { .msgs { order: 2; margin-left: 0; } }
+.conv { align-items: center; }
+.conv strong { display: block; }
+.conv-last { display: block; max-width: 46ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conv.unread strong, .conv.unread .conv-last { color: var(--fg); font-weight: 700; }
+.conv-side { display: grid; justify-items: end; gap: 4px; }
+.thread { display: flex; flex-direction: column; gap: 10px; }
+.msg { max-width: min(80%, 560px); align-self: flex-start; background: var(--surface); border: 1px solid var(--rule); border-radius: 16px 16px 16px 4px; padding: 10px 14px; }
+.msg.mine { align-self: flex-end; background: var(--accent-soft); border-color: transparent; border-radius: 16px 16px 4px 16px; }
+.msg .prose { white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg-meta { display: flex; gap: 10px; align-items: center; justify-content: space-between; font-size: .78rem; color: var(--muted); margin-top: 4px; }
+.msg-meta .report { padding: 2px 8px; font-size: .75rem; }
+.msg-ctx { display: inline-block; font-size: .8rem; font-weight: 600; margin-bottom: 4px; }
+.msg-form textarea { width: 100%; }
+.blocked summary { cursor: pointer; color: var(--muted); }
+.nav a { padding: 8px 9px; }
+@media (max-width: 1180px) { .nav a { padding: 12px 14px; } }
+@media (max-width: 480px) { .top .wrap { column-gap: 10px; } .account { max-width: 9em; } }
