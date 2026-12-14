@@ -350,7 +350,7 @@ h1, h2, h3 { letter-spacing: -.02em; }
 .account.login { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); padding: 9px 18px; }
 .account.login:hover { background: var(--accent); color: var(--accent-fg); filter: brightness(1.1); }
 .menu-btn { display: none; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--rule); background: var(--surface); color: var(--fg); place-items: center; cursor: pointer; flex: none; }
-@media (max-width: 1180px) {
+@media (max-width: 1360px) {
   .top .wrap { flex-wrap: wrap; }
   .brand { flex: 1; }
   .menu-btn { display: grid; order: 3; }
@@ -725,9 +725,9 @@ main.wrap > .pb-lists { display: grid; gap: 40px; }
 /* Boja dijela kao njegova pedala na početnoj: crta iznad naslova i "LED" pokraj aktivne poveznice u izborniku. */
 [data-sec=oglasi] { --sec: #f5c33b; } [data-sec=poslovi] { --sec: #f07f2a; } [data-sec=forum] { --sec: #2f6fd6; }
 [data-sec=ocjene] { --sec: #3fae6a; } [data-sec=dogadaji] { --sec: #d6365a; }
-[data-sec=glazbenici] { --sec: #e0479e; } [data-sec=prostori] { --sec: #1fa3a3; }
-:is([data-sec=oglasi], [data-sec=poslovi], [data-sec=forum], [data-sec=ocjene], [data-sec=dogadaji], [data-sec=glazbenici], [data-sec=prostori]) main .head-row { border-top: 4px solid var(--sec); padding-top: 16px; }
-:is([data-sec=oglasi], [data-sec=poslovi], [data-sec=forum], [data-sec=ocjene], [data-sec=dogadaji], [data-sec=glazbenici], [data-sec=prostori]) .nav a[aria-current="page"]::before {
+[data-sec=glazbenici] { --sec: #e0479e; } [data-sec=prostori] { --sec: #1fa3a3; } [data-sec=backstage] { --sec: #8a5cf6; }
+:is([data-sec=oglasi], [data-sec=poslovi], [data-sec=forum], [data-sec=ocjene], [data-sec=dogadaji], [data-sec=glazbenici], [data-sec=prostori], [data-sec=backstage]) main .head-row { border-top: 4px solid var(--sec); padding-top: 16px; }
+:is([data-sec=oglasi], [data-sec=poslovi], [data-sec=forum], [data-sec=ocjene], [data-sec=dogadaji], [data-sec=glazbenici], [data-sec=prostori], [data-sec=backstage]) .nav a[aria-current="page"]::before {
   content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; vertical-align: 1px;
   background: var(--sec); box-shadow: 0 0 6px var(--sec); }
 /* Spominjanje opreme u forumu */
@@ -754,7 +754,7 @@ h3.sub { font-size: 1rem; font-weight: 700; color: var(--muted); margin-top: 4px
 .msgs + .account { margin-left: 0; }
 .msgs .badge, .conv .badge { background: #e5484d; color: #fff; font-size: .72rem; font-weight: 700; min-width: 19px; height: 19px; border-radius: 10px; display: inline-grid; place-items: center; padding: 0 5px; }
 .msgs .badge { position: absolute; top: -5px; right: -5px; }
-@media (max-width: 1180px) { .msgs { order: 2; margin-left: 0; } }
+@media (max-width: 1360px) { .msgs { order: 2; margin-left: 0; } }
 .conv { align-items: center; }
 .conv strong { display: block; }
 .conv-last { display: block; max-width: 46ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -770,5 +770,38 @@ h3.sub { font-size: 1rem; font-weight: 700; color: var(--muted); margin-top: 4px
 .msg-form textarea { width: 100%; }
 .blocked summary { cursor: pointer; color: var(--muted); }
 .nav a { padding: 8px 9px; }
-@media (max-width: 1180px) { .nav a { padding: 12px 14px; } }
+@media (max-width: 1360px) { .nav a { padding: 12px 14px; } }
 @media (max-width: 480px) { .top .wrap { column-gap: 10px; } .account { max-width: 9em; } }
+
+/* Backstage (članci) */
+.cl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; }
+.cl-card { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--rule); border-radius: 14px; overflow: hidden; color: inherit; text-decoration: none; transition: transform .15s, box-shadow .15s; }
+.cl-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(20, 22, 60, .12); }
+.cl-card img, .cl-ph { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--rule); }
+.cl-ph { display: grid; place-items: center; font-size: 2rem; color: var(--muted); }
+.cl-body { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 16px; }
+.cl-body strong { font-size: 1.12rem; line-height: 1.3; }
+.cl-saz { color: var(--muted); font-size: .93rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.cl-kat { font-size: .74rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8a5cf6; display: flex; gap: 8px; align-items: center; }
+.cl-article { max-width: 720px; margin: 0 auto; display: grid; gap: 14px; }
+.cl-article h1 { font-size: clamp(1.8rem, 4.5vw, 2.6rem); line-height: 1.15; }
+.cl-lead, .cl-preview .cl-lead { font-size: 1.18rem; line-height: 1.55; color: var(--muted); }
+.cl-cover img { width: 100%; border-radius: 14px; max-height: 460px; object-fit: cover; }
+.cl-text { font-size: 1.06rem; line-height: 1.72; display: grid; gap: 14px; }
+.cl-text h2 { font-size: 1.45rem; margin-top: 14px; }
+.cl-text h3 { font-size: 1.18rem; margin-top: 8px; }
+.cl-text ul, .cl-text ol { padding-left: 1.4em; display: grid; gap: 6px; }
+.cl-text blockquote { border-left: 4px solid #8a5cf6; padding: 4px 0 4px 16px; color: var(--muted); font-style: italic; }
+.cl-text figure img { width: 100%; border-radius: 12px; }
+.cl-text figcaption { font-size: .86rem; color: var(--muted); margin-top: 6px; text-align: center; }
+.cl-text a { color: var(--accent); }
+.cl-more { margin-top: 40px; }
+.cl-edit { max-width: 860px; }
+.cl-editor { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .95rem; line-height: 1.55; width: 100%; }
+.cl-toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+.cl-cover-edit { display: flex; gap: 12px; align-items: center; }
+.cl-cover-edit img { width: 200px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; }
+.cl-preview { border: 1px dashed var(--rule); border-radius: 12px; padding: 18px; }
+.cl-help summary { cursor: pointer; color: var(--muted); }
+.cl-help ul { padding-left: 1.3em; color: var(--muted); font-size: .92rem; }
+.cl-sec .cl-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
