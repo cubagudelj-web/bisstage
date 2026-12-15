@@ -7,6 +7,11 @@ Disallow: /statistika
 Disallow: /kalendari
 Disallow: /uvoz-dogadaja
 Disallow: /uvoz-opreme
+Disallow: /moja-oprema
+Disallow: /novi-modeli
+Disallow: /poruke
+Disallow: /razgovor/
+Disallow: /uredi-clanak
 # Cloudflareove interne adrese (npr. zaštita e-mail adresa) nisu stranice za tražilice.
 Disallow: /cdn-cgi/
 
