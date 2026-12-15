@@ -471,9 +471,6 @@ function posaoForm(existing) {
 /* ------------------------------------------------------------------ */
 /* Dijelovi popisa                                                     */
 /* ------------------------------------------------------------------ */
-function search(id, label, st, ph) {
-  return h("label", { class: "field", for: id }, label, h("input", { id, type: "search", placeholder: ph, value: st.q, oninput: e => { st.q = e.target.value; redraw(); } }));
-}
 function pick(id, label, st, key, opts) {
   return h("label", { class: "field", for: id }, label, h("select", { id, onchange: e => { st[key] = e.target.value; redraw(); } },
     h("option", { value: "" }, "Sve"), opts.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o]; return h("option", { value: v, selected: st[key] === v }, l); })));
@@ -518,6 +515,22 @@ function expander(key, summary, body) {
   return d;
 }
 const pageHead = (title, text, btn) => h("div", { class: "head-row" }, h("div", {}, h("h1", {}, title), text ? h("p", {}, text) : null), btn);
+/* Uvod rubrike kao na naslovnici: broj s lampicom, velik naslov, opis, velika tražilica i gumbi.
+   Broj prati koliko je stavki trenutno prikazano u popisu (sel). */
+function secHead({ title, lead, actions, id, st, ph, list, sel, forms, listTitle }) {
+  const input = h("input", { id, type: "search", placeholder: ph, value: st.q, autocomplete: "off", oninput: e => { st.q = e.target.value; redraw(); } });
+  const count = h("span", { class: "sec-tag" }, "…");
+  const listHead = h("h2", { class: "sec-list-h" }, listTitle);
+  const intro = h("section", { class: "sec-intro" },
+    h("div", {}, count, h("h1", {}, title)),
+    h("div", {}, h("p", { class: "sec-lead" }, lead),
+      h("form", { class: "sec-search", role: "search", onsubmit: e => { e.preventDefault(); input.blur(); listHead.scrollIntoView({ behavior: "smooth", block: "start" }); } },
+        h("label", { for: id, class: "sr-only" }, "Pretraži"), input, h("button", { type: "submit" }, "Traži")),
+      h("div", { class: "sec-acts" }, actions)));
+  const upd = () => { if (list.textContent.trim() === "Učitavam…") return; const n = list.querySelectorAll(sel).length; count.textContent = plural(n, ...forms); count.classList.toggle("on", n > 0); };
+  new MutationObserver(upd).observe(list, { childList: true, subtree: true });
+  return { intro, listHead };
+}
 const metaHead = (title, meta, btn) => h("div", { class: "head-row" }, h("div", {}, h("h1", {}, title), h("div", { class: "meta" }, meta)), btn);
 
 const CAT_ICON = { "Akustične gitare": "🎸", "Električne gitare": "🎸", "Bas gitare": "🎸", "Gitarske pedale": "🎛️", "Gitarska pojačala": "🔊", "Bas pojačala": "🔊",
@@ -1438,12 +1451,12 @@ const views = {
 
   async dogadaji(_, alive) {
     const st = filters.dogadaji, list = h("div", { class: "stack" }, loading()), chips = h("div", { class: "chips" });
-    $("main").replaceChildren(
-      pageHead("Događaji", "Koncerti, festivali, tečajevi, jam sessioni i audicije u Hrvatskoj i regiji.", h("div", { class: "actions" },
-        me?.admin ? h("a", { class: "btn quiet", href: "/kalendari" }, "Kalendari") : null,
-        h("button", { class: "btn", type: "button", onclick: () => eventForm() }, "Dodaj događaj"))),
-      h("div", { class: "tools" }, search("q-dogadaji", "Pretraži", st, "npr. jazz, Rijeka"), pick("v-dogadaji", "Vrsta", st, "vrsta", EVENT_TYPES), pick("d-dogadaji", "Država", st, "drzava", COUNTRIES)),
-      chips, list);
+    const sh = secHead({ title: "Događaji", lead: "Koncerti, festivali, tečajevi, jam sessioni i audicije u Hrvatskoj i regiji.", id: "q-dogadaji", st,
+      ph: "Pretraži događaje: jazz, Rijeka…", list, sel: ".row.event", forms: ["nadolazeći", "nadolazeća", "nadolazećih"], listTitle: "Nadolazeći događaji",
+      actions: [h("button", { class: "btn", type: "button", onclick: () => eventForm() }, "Dodaj događaj"), me?.admin ? h("a", { class: "btn quiet", href: "/kalendari" }, "Kalendari") : null] });
+    $("main").replaceChildren(sh.intro,
+      h("div", { class: "tools" }, pick("v-dogadaji", "Vrsta", st, "vrsta", EVENT_TYPES), pick("d-dogadaji", "Država", st, "drzava", COUNTRIES)),
+      chips, sh.listHead, list);
     const rows = await q(upcoming().limit(LIMIT));
     if (!alive()) return;
     redraw = () => {
@@ -1455,7 +1468,10 @@ const views = {
         onclick: () => { st.vrsta = t; const sel = $("v-dogadaji"); if (sel) sel.value = t; redraw(); } }, t || "Sve")));
       const groups = new Map();
       shown.forEach(e => { const k = dayLabel(e, today); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); });
-      fill(list, [...groups].map(([k, es]) => h("section", { class: "day-group" }, h("h2", { class: ["U tijeku", "Danas", "Sutra"].includes(k) ? "soon" : null }, k), h("div", { class: "rows" }, es.map(eventRow)))),
+      const dnum = (k, e) => { const a = new Date(Math.max(new Date(e.pocetak), today)), soon = ["U tijeku", "Danas", "Sutra"].includes(k);
+        return h("div", { class: "dnum" + (soon ? " soon" : ""), "aria-hidden": "true" }, String(a.getDate()), h("small", {}, MJ[a.getMonth()]),
+          h("span", {}, soon ? k : a.toLocaleDateString("hr-HR", { weekday: "long" }))); };
+      fill(list, [...groups].map(([k, es]) => h("section", { class: "day-group" }, dnum(k, es[0]), h("h2", { class: "sr-only" }, k), h("div", { class: "rows" }, es.map(eventRow)))),
         rows.length ? emptyBox("Nema takvih događaja", "Promijeni pretragu ili filtre.") : emptyBox("Još nema najavljenih događaja", "Organiziraš koncert, tečaj ili jam session? Dodaj ga."));
     };
     redraw();
@@ -1508,10 +1524,12 @@ const views = {
 
   async oglasi(_, alive) {
     const st = filters.oglasi, list = h("div", { class: "rows" }, loading());
-    $("main").replaceChildren(
-      pageHead("Oglasnik", "Instrumenti i oprema, novi i rabljeni.", h("button", { class: "btn", type: "button", onclick: () => oglasForm() }, "Objavi oglas")),
-      h("div", { class: "tools" }, search("q-oglasi", "Pretraži", st, "npr. tambura, Split"), pick("c-oglasi", "Kategorija", st, "cat", CATS), pick("d-oglasi", "Država", st, "drzava", COUNTRIES)),
-      list);
+    const sh = secHead({ title: "Oglasnik", lead: "Instrumenti i oprema, novi i rabljeni. Kupi, prodaj ili zamijeni opremu s glazbenicima iz regije.", id: "q-oglasi", st,
+      ph: "Pretraži oglase: Fender, pianino, Split…", list, sel: ".rows > details", forms: ["oglas", "oglasa", "oglasa"], listTitle: "Najnoviji oglasi",
+      actions: h("button", { class: "btn", type: "button", onclick: () => oglasForm() }, "Objavi oglas") });
+    $("main").replaceChildren(sh.intro,
+      h("div", { class: "tools" }, pick("c-oglasi", "Kategorija", st, "cat", CATS), pick("d-oglasi", "Država", st, "drzava", COUNTRIES)),
+      sh.listHead, list);
     const cols = session ? OGLAS_JAVNO + ",kontakt" : OGLAS_JAVNO;
     const rows = await withFeatured("oglasi", cols, await q(activeAds(sb.from("oglasi").select(cols)).order("created_at", { ascending: false }).limit(LIMIT)));
     await loadNames(rows.map(r => r.autor));
@@ -1535,10 +1553,12 @@ const views = {
 
   async poslovi(_, alive) {
     const st = filters.poslovi, list = h("div", { class: "rows" }, loading());
-    $("main").replaceChildren(
-      pageHead("Burza poslova", "Svirke, angažmani, snimanja, poduka i bendovi koji traže člana.", h("button", { class: "btn", type: "button", onclick: () => posaoForm() }, "Objavi posao")),
-      h("div", { class: "tools" }, search("q-poslovi", "Pretraži", st, "npr. bubnjar, Zagreb"), pick("v-poslovi", "Vrsta", st, "vrsta", JOBS), pick("d-poslovi", "Država", st, "drzava", COUNTRIES)),
-      list);
+    const sh = secHead({ title: "Burza poslova", lead: "Svirke, angažmani, snimanja, poduka i bendovi koji traže člana.", id: "q-poslovi", st,
+      ph: "Pretraži poslove: bubnjar, Zagreb…", list, sel: ".rows > details", forms: ["posao", "posla", "poslova"], listTitle: "Najnoviji poslovi",
+      actions: h("button", { class: "btn", type: "button", onclick: () => posaoForm() }, "Objavi posao") });
+    $("main").replaceChildren(sh.intro,
+      h("div", { class: "tools" }, pick("v-poslovi", "Vrsta", st, "vrsta", JOBS), pick("d-poslovi", "Država", st, "drzava", COUNTRIES)),
+      sh.listHead, list);
     const cols = session ? POSAO_JAVNO + ",kontakt" : POSAO_JAVNO;
     const rows = await withFeatured("poslovi", cols, await q(sb.from("poslovi").select(cols).order("created_at", { ascending: false }).limit(LIMIT)));
     await loadNames(rows.map(r => r.autor));
@@ -1558,8 +1578,10 @@ const views = {
           { name: "tekst", label: "Tekst", type: "textarea", required: true, max: 5000 }],
         save: v => { const [kategorija, pod] = v.mjesto.split("|"); return q(sb.from("teme").insert({ naslov: v.naslov, kategorija, podkategorija: pod || null, tekst: v.tekst })); } });
     };
-    $("main").replaceChildren(pageHead("Forum", "Pitanja, savjeti i razgovori među glazbenicima.", h("button", { class: "btn", type: "button", onclick: newTopic }, "Otvori temu")),
-      h("div", { class: "tools one" }, search("q-forum", "Pretraži teme", st, "npr. ozvučenje, svadba"), h("span")), chips, subs, list);
+    const sh = secHead({ title: "Forum", lead: "Pitanja, savjeti i razgovori među glazbenicima. Pitaj kolege ili pomozi drugima.", id: "q-forum", st,
+      ph: "Pretraži teme: ozvučenje, svadba…", list, sel: ".rows > a", forms: ["tema", "teme", "tema"], listTitle: "Teme",
+      actions: h("button", { class: "btn", type: "button", onclick: newTopic }, "Otvori temu") });
+    $("main").replaceChildren(sh.intro, chips, subs, sh.listHead, list);
     const allRows = await q(sb.from("teme_pregled").select("*").order("created_at", { ascending: false }).limit(LIMIT));
     await loadNames(allRows.map(r => r.autor));
     const all = st.kat ? allRows.filter(t => t.kategorija === st.kat) : [];
@@ -1672,12 +1694,12 @@ const views = {
           catch (e) { await removeSlike(slika ? [slika] : []); throw e; }
         } });
     };
-    $("main").replaceChildren(
-      pageHead("Ocjene opreme", "Svaki model ocjenjuje se od 1 do 5 za zvuk, izradu i vrijednost za novac.", h("div", { class: "actions" },
-        me?.admin ? h("a", { class: "btn quiet", href: "/uvoz-opreme" }, "Uvezi popis") : null,
-        h("button", { class: "btn", type: "button", onclick: add }, "Dodaj opremu"))),
-      h("div", { class: "tools one" }, search("q-ocjene", "Pretraži", st, "npr. pojačalo"), pick("k-ocjene", "Kategorija", st, "kat", GEAR_CATS)),
-      list);
+    const sh = secHead({ title: "Ocjene opreme", lead: "Iskustva glazbenika prije kupnje. Svaki model ocjenjuje se od 1 do 5 za zvuk, izradu i vrijednost za novac.", id: "q-ocjene", st,
+      ph: "Pretraži opremu: pojačalo, Shure…", list, sel: ".gear-card", forms: ["model", "modela", "modela"], listTitle: "Najbolje ocijenjeno",
+      actions: [h("button", { class: "btn", type: "button", onclick: add }, "Dodaj opremu"), me?.admin ? h("a", { class: "btn quiet", href: "/uvoz-opreme" }, "Uvezi popis") : null] });
+    $("main").replaceChildren(sh.intro,
+      h("div", { class: "tools one" }, pick("k-ocjene", "Kategorija", st, "kat", GEAR_CATS)),
+      sh.listHead, list);
     const rows = await q(sb.from("oprema_pregled").select("*").order("broj_ocjena", { ascending: false }).order("prosjek", { ascending: false, nullsFirst: false }).limit(LIMIT));
     if (!alive()) return;
     redraw = () => fill(list, rows.filter(g => (!st.kat || gearCat(g.kategorija, g.naziv) === st.kat) && hit(st.q, g.naziv)).map(gearCard),
@@ -1784,12 +1806,13 @@ const views = {
   async glazbenici(_, alive) {
     const st = filters.glazbenici, list = h("div", { class: "muz-grid" }, loading());
     const add = h("button", { class: "btn", type: "button", onclick: () => izvodacForm() }, "Dodaj svoj profil");
-    $("main").replaceChildren(
-      pageHead("Glazbenici i bendovi", "Imenik glazbenika, solo izvođača i bendova iz regije. Nađi zamjenu, člana benda, bend za svadbu ili učitelja.", add),
-      h("div", { class: "tools muz-tools" }, search("q-muz", "Pretraži", st, "ime, grad, repertoar…"), pick("v-muz", "Tko", st, "vrsta", IZV_OPTS),
+    const sh = secHead({ title: "Glazbenici i bendovi", lead: "Imenik glazbenika, solo izvođača i bendova iz regije. Nađi zamjenu, člana benda, bend za svadbu ili učitelja.", id: "q-muz", st,
+      ph: "Pretraži: ime, grad, repertoar…", list, sel: ".muz-card", forms: ["profil", "profila", "profila"], listTitle: "Profili", actions: add });
+    $("main").replaceChildren(sh.intro,
+      h("div", { class: "tools muz-tools" }, pick("v-muz", "Tko", st, "vrsta", IZV_OPTS),
         multiPick("i-muz", "Instrumenti", st, "instrument", INSTRUMENTI), multiPick("z-muz", "Žanrovi", st, "zanr", ZANROVI),
         multiPick("a-muz", "Dostupan za", st, "dostupno", DOSTUPNO), pick("d-muz", "Država", st, "drzava", COUNTRIES)),
-      list);
+      sh.listHead, list);
     const rows = await q(sb.from("izvodaci").select(IZV_JAVNO).order("updated_at", { ascending: false }).limit(LIMIT));
     if (!alive()) return;
     const any = (sel, have) => !sel.length || sel.some(x => have.includes(x));
@@ -1802,10 +1825,12 @@ const views = {
 
   async prostori(_, alive) {
     const st = filters.prostori, list = h("div", { class: "muz-grid" }, loading());
-    $("main").replaceChildren(
-      pageHead("Prostori i usluge", "Prostori za probe, studiji, servisi, trgovine, najam opreme i glazbene škole u regiji.", h("button", { class: "btn", type: "button", onclick: () => mjestoForm() }, "Dodaj mjesto")),
-      h("div", { class: "tools muz-tools" }, search("q-mj", "Pretraži", st, "naziv, grad, usluga…"), multiPick("v-mj", "Vrsta", st, "vrsta", MJ_VRSTE), pick("d-mj", "Država", st, "drzava", COUNTRIES)),
-      list);
+    const sh = secHead({ title: "Prostori i usluge", lead: "Prostori za probe, studiji, servisi, trgovine, najam opreme i glazbene škole u regiji.", id: "q-mj", st,
+      ph: "Pretraži: naziv, grad, usluga…", list, sel: ".muz-card", forms: ["mjesto", "mjesta", "mjesta"], listTitle: "Mjesta",
+      actions: h("button", { class: "btn", type: "button", onclick: () => mjestoForm() }, "Dodaj mjesto") });
+    $("main").replaceChildren(sh.intro,
+      h("div", { class: "tools muz-tools" }, multiPick("v-mj", "Vrsta", st, "vrsta", MJ_VRSTE), pick("d-mj", "Država", st, "drzava", COUNTRIES)),
+      sh.listHead, list);
     const rows = await q(sb.from("mjesta").select("*").order("updated_at", { ascending: false }).limit(LIMIT));
     if (!alive()) return;
     redraw = () => fill(list, rows.filter(o => (!st.vrsta.length || st.vrsta.includes(o.vrsta)) && (!st.drzava || o.drzava === st.drzava)
