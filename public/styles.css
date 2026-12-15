@@ -956,3 +956,6 @@ h3.sub { font-size: 1rem; font-weight: 700; color: var(--muted); margin-top: 4px
 }
 @media (min-width: 561px) { .sec-list-h ~ .gear .gear-card { grid-template-rows: auto auto auto 1fr; } .sec-list-h ~ .gear .gear-card .meta { margin-top: 2px; } }
 @media (min-width: 561px) and (max-width: 960px) { .sec-list-h ~ .gear { grid-template-columns: minmax(0, 1fr); } }
+/* Slike opreme cijele (bez rezanja): model stane u kvadrat, rub ostaje svijetao */
+.sec-list-h ~ .gear .gear-img, .pb-gear .pb-thumb, img.mo-thumb { object-fit: contain; background: #fff; border: 1px solid var(--rule); }
+@media (prefers-color-scheme: dark) { .sec-list-h ~ .gear .gear-img, .pb-gear .pb-thumb, img.mo-thumb { background: #f4f5f8; } }
