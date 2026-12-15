@@ -959,3 +959,19 @@ h3.sub { font-size: 1rem; font-weight: 700; color: var(--muted); margin-top: 4px
 /* Slike opreme cijele (bez rezanja): model stane u kvadrat, rub ostaje svijetao */
 .sec-list-h ~ .gear .gear-img, .pb-gear .pb-thumb, img.mo-thumb { object-fit: contain; background: #fff; border: 1px solid var(--rule); }
 @media (prefers-color-scheme: dark) { .sec-list-h ~ .gear .gear-img, .pb-gear .pb-thumb, img.mo-thumb { background: #f4f5f8; } }
+
+/* ===== Instalacija kao aplikacija ===== */
+.install-bar { position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 30; display: grid; grid-template-columns: 44px 1fr auto auto; align-items: center; gap: 10px; padding: 10px 8px 10px 10px; background: var(--surface); color: var(--fg); border: 2px solid var(--fg); border-radius: 14px; box-shadow: 0 10px 30px rgba(15, 16, 38, .25); animation: install-in .35s ease-out; }
+.install-bar img { border-radius: 10px; }
+.install-bar div { display: grid; line-height: 1.25; min-width: 0; }
+.install-bar b { font-weight: 800; }
+.install-bar span { font-size: .82rem; color: var(--muted); }
+.install-bar .btn { background: #f5c33b; border-color: #15173c; color: #15173c; font-weight: 800; }
+.install-x { background: none; border: 0; color: var(--muted); font-size: 1.6rem; line-height: 1; padding: 4px 6px; cursor: pointer; }
+@keyframes install-in { from { transform: translateY(120%); } }
+@media (prefers-reduced-motion: reduce) { .install-bar { animation: none; } }
+.ios-help ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 14px; }
+.ios-help li { display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: start; }
+.ios-help li svg { vertical-align: -5px; margin-left: 2px; }
+.ios-n { width: 28px; height: 28px; border-radius: 50%; background: #f5c33b; color: #15173c; font-weight: 800; display: grid; place-items: center; }
+.ios-help .hint { color: var(--muted); font-size: .88rem; margin: 0; }

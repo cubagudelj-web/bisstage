@@ -155,6 +155,12 @@ function errText(e) {
   return "Nešto nije uspjelo. Pokušaj ponovo." + (me?.admin && (code || msg) ? ` (${[code, msg].filter(Boolean).join(": ")})` : "");
 }
 
+// Service worker (rad bez interneta): registrira se neovisno o ostatku aplikacije.
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  const regSW = () => navigator.serviceWorker.register("/sw.js").catch(() => {});
+  if (document.readyState === "complete") regSW(); else addEventListener("load", regSW);
+}
+
 function toast(text) {
   const t = $("toast");
   t.textContent = text; t.hidden = false;
@@ -2934,18 +2940,58 @@ async function boot() {
     if (topTick) return; topTick = true;
     requestAnimationFrame(() => { top.hidden = scrollY < innerHeight * 2; topTick = false; });
   }, { passive: true });
-  addEventListener("beforeinstallprompt", e => {
-    e.preventDefault(); installEvt = e;
-    const b = $("install"); if (b) b.hidden = false;
-  });
-  $("install")?.addEventListener("click", async () => {
+  // Instalacija kao aplikacija. Android/računalo: preglednik javi "beforeinstallprompt".
+  // iPhone/iPad (Safari) to ne podržava, pa tamo pokažemo upute "Dodaj na početni zaslon".
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const INSTALL_KEY = "bisstage-instalacija";
+  const installLater = () => { try { localStorage.setItem(INSTALL_KEY, String(Date.now())); } catch {} };
+  const installSnoozed = () => { try { return Date.now() - Number(localStorage.getItem(INSTALL_KEY) || 0) < 30 * 864e5; } catch { return false; } };
+  let banner = null;
+  const hideInstall = () => { const b = $("install"); if (b) b.hidden = true; banner?.remove(); banner = null; };
+  const iosHelp = () => {
+    const dlg = $("dlg") || document.body.appendChild(h("dialog", { id: "dlg" }));
+    const share = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Dijeli"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>';
+    const plus = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-label="Dodaj"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+    const step = (n, html) => { const li = h("li", {}, h("span", { class: "ios-n" }, String(n)), h("span", {})); li.lastChild.innerHTML = html; return li; };
+    dlg.replaceChildren(h("form", { method: "dialog", class: "ios-help" },
+      h("h2", {}, "Instaliraj BisStage na iPhone"),
+      h("ol", {},
+        step(1, `U Safariju dodirni gumb <b>Dijeli</b> ${share} (dolje na sredini ili gore desno).`),
+        step(2, `Pomakni se dolje i odaberi <b>Dodaj na početni zaslon</b> ${plus}.`),
+        step(3, "Dodirni <b>Dodaj</b>. BisStage se otvara ikonom s početnog zaslona, preko cijelog ekrana, kao prava aplikacija.")),
+      h("p", { class: "hint" }, "Ako koristiš Chrome ili neki drugi preglednik na iPhoneu, gumb Dijeli je u izborniku adresne trake."),
+      h("div", { class: "actions" }, h("button", { class: "btn", value: "ok" }, "U redu"))));
+    dlg.showModal();
+  };
+  const doInstall = async () => {
+    if (ios && !installEvt) { iosHelp(); return; }
     if (!installEvt) return;
     installEvt.prompt();
     const { outcome } = await installEvt.userChoice.catch(() => ({}));
-    if (outcome === "accepted") { $("install").hidden = true; toast("BisStage je dodan na početni zaslon"); }
+    if (outcome === "accepted") { hideInstall(); toast("BisStage je dodan na početni zaslon"); }
+    else installLater();
     installEvt = null;
-  });
-  addEventListener("appinstalled", () => { const b = $("install"); if (b) b.hidden = true; });
+  };
+  const showBanner = () => {
+    if (banner || standalone || installSnoozed() || !matchMedia("(max-width: 760px)").matches) return;
+    banner = h("aside", { class: "install-bar", role: "region", "aria-label": "Instaliraj aplikaciju" },
+      h("img", { src: "/icons/icon-192.png?v=2", width: 44, height: 44, alt: "" }),
+      h("div", {}, h("b", {}, "BisStage kao aplikacija"), h("span", {}, "Brže otvaranje, ikona na početnom zaslonu")),
+      h("button", { class: "btn small", type: "button", onclick: doInstall }, ios ? "Kako?" : "Instaliraj"),
+      h("button", { class: "install-x", type: "button", "aria-label": "Zatvori", onclick: () => { installLater(); banner.remove(); banner = null; } }, "×"));
+    document.body.append(banner);
+  };
+  if (!standalone) {
+    addEventListener("beforeinstallprompt", e => {
+      e.preventDefault(); installEvt = e;
+      const b = $("install"); if (b) b.hidden = false;
+      setTimeout(showBanner, 4000);
+    });
+    if (ios) { const b = $("install"); if (b) b.hidden = false; setTimeout(showBanner, 4000); }
+  }
+  $("install")?.addEventListener("click", doInstall);
+  addEventListener("appinstalled", hideInstall);
   addEventListener("hashchange", () => { const l = legacyHash(); if (l) { history.replaceState(null, "", l); route(); } });
   document.addEventListener("click", e => {
     const a = e.target.closest("a[href]");
