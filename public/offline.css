@@ -1,0 +1,10 @@
+/* Stranica "Nema interneta" (prikazuje je service worker kad nema mreže). */
+:root { color-scheme: light dark; --bg: #eef0f8; --fg: #15173c; --muted: #565a7c; --accent: #181a38; --accent-fg: #fff; }
+@media (prefers-color-scheme: dark) { :root { --bg: #0f1026; --fg: #eceefb; --muted: #a4a8cb; --accent: #f5c33b; --accent-fg: #15173c; } }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: var(--bg); color: var(--fg); font: 400 17px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 24px; }
+.offline { max-width: 420px; text-align: center; display: grid; justify-items: center; gap: 14px; }
+.offline img { border-radius: 22px; }
+.offline h1 { margin: 6px 0 0; font-size: 1.9rem; line-height: 1.1; }
+.offline p { margin: 0; color: var(--muted); }
+.btn { margin-top: 8px; background: var(--accent); color: var(--accent-fg); text-decoration: none; font-weight: 700; padding: 12px 22px; border-radius: 8px; }
