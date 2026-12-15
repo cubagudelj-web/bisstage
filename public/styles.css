@@ -933,3 +933,14 @@ h3.sub { font-size: 1rem; font-weight: 700; color: var(--muted); margin-top: 4px
   .sec-list-h ~ .gear .score { font-size: 1.6rem; }
   .sec-list-h ~ .gear .bars { gap: 6px; } .sec-list-h ~ .gear .bar { font-size: .62rem; gap: 3px 4px; }
 }
+/* Ocjene opreme: veće slike modela */
+.sec-list-h ~ .gear .gear-card { grid-template-columns: 120px 60px minmax(0, 1fr); gap: 0 16px; }
+.sec-list-h ~ .gear .gear-img, .sec-list-h ~ .gear .gear-card:not(:has(.gear-img))::before { width: 120px; height: 120px; grid-row: 1 / span 4; border-radius: 8px; font-size: 2.6rem; }
+@media (max-width: 560px) {
+  .sec-list-h ~ .gear .gear-card { grid-template-columns: 96px minmax(0, 1fr); gap: 4px 12px; }
+  .sec-list-h ~ .gear .gear-img, .sec-list-h ~ .gear .gear-card:not(:has(.gear-img))::before { width: 96px; height: 96px; font-size: 2.2rem; }
+  .sec-list-h ~ .gear .score { grid-column: 2; grid-row: 1; display: flex; align-items: baseline; gap: 8px; }
+  .sec-list-h ~ .gear .score small { margin-top: 0; }
+  .sec-list-h ~ .gear .gear-card h3, .sec-list-h ~ .gear .gear-card .meta, .sec-list-h ~ .gear .gear-card .bars { grid-column: 2; }
+  .sec-list-h ~ .gear .bars { grid-column: 1 / -1 !important; }
+}
