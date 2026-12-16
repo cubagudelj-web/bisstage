@@ -290,6 +290,24 @@ async function putImage(path, file) {
   try { const t = await shrinkTo(blob, 360, 0.78); if (t) await sb.storage.from("slike").upload(thumbPath(path), t, { contentType: "image/jpeg", upsert: true }); }
   catch (e) { console.warn("sličica", e); }
 }
+// Starije fotografije nemaju sličicu: kad se vlasnik prijavi, sličice za njegove fotografije naprave se same, u pozadini.
+async function fixThumbs() {
+  if (!session) return;
+  try { if (sessionStorage.getItem("thumbs-ok") === uid()) return; } catch {}
+  const mine = async (tbl, col) => (await sb.from(tbl).select(col).eq("autor", uid()).limit(200)).data || [];
+  const lists = await Promise.all([mine("oglasi", "slike"), mine("izvodaci", "slike"), mine("mjesta", "slike")].map(p => p.catch(() => [])));
+  const paths = lists.flat().flatMap(r => r.slike || []).filter(p => String(p).startsWith(uid() + "/") && /\.jpg$/i.test(p) && !/_t\.jpg$/i.test(p));
+  for (const p of paths) {
+    try {
+      const head = await fetch(imgUrl(thumbPath(p)), { method: "HEAD" });
+      if (head.ok) continue;
+      const full = await fetch(imgUrl(p)); if (!full.ok) continue;
+      const t = await shrinkTo(await full.blob(), 360, 0.78);
+      if (t) await sb.storage.from("slike").upload(thumbPath(p), t, { contentType: "image/jpeg", upsert: true });
+    } catch (e) { console.warn("sličica", p, e); }
+  }
+  try { sessionStorage.setItem("thumbs-ok", uid()); } catch {}
+}
 // Sličica za popis; starije fotografije nemaju je pa se tada učita puna.
 const thumbImg = (path, props) => h("img", { ...props, src: imgUrl(thumbPath(path)), decoding: "async",
   onerror: e => { const im = e.currentTarget; if (!im.dataset.full) { im.dataset.full = "1"; im.src = imgUrl(path); } } });
@@ -2930,6 +2948,7 @@ async function boot() {
   renderAccount();
   updateReportCount().catch(() => {});
   updateMsgCount().catch(() => {});
+  setTimeout(() => fixThumbs().catch(() => {}), 4000);
   setInterval(() => { if (!document.hidden) updateMsgCount().catch(() => {}); }, 60000);
   sb.auth.onAuthStateChange((event, s) => {
     if (event === "INITIAL_SESSION" || event === "TOKEN_REFRESHED") { session = s; return; }

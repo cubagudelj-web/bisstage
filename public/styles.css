@@ -975,3 +975,17 @@ h3.sub { font-size: 1rem; font-weight: 700; color: var(--muted); margin-top: 4px
 .ios-help li svg { vertical-align: -5px; margin-left: 2px; }
 .ios-n { width: 28px; height: 28px; border-radius: 50%; background: #f5c33b; color: #15173c; font-weight: 800; display: grid; place-items: center; }
 .ios-help .hint { color: var(--muted); font-size: .88rem; margin: 0; }
+
+/* Oglasnik: sličica lijevo, cijena desno; fotografije u otvorenom oglasu veće i neizrezane */
+.sec-list-h ~ .rows .row.thumbed { grid-template-columns: 72px minmax(0, 1fr) auto; column-gap: 16px; }
+.sec-list-h ~ .rows .row.thumbed .thumb { grid-column: 1; grid-row: 1 / span 2; width: 72px; height: 72px; }
+.sec-list-h ~ .rows .row.thumbed h3, .sec-list-h ~ .rows .row.thumbed .meta { grid-column: 2; }
+.sec-list-h ~ .rows .row.thumbed .value { grid-column: 3; grid-row: 1 / span 2; align-self: center; text-align: right; }
+@media (max-width: 720px) {
+  .sec-list-h ~ .rows .row.thumbed { grid-template-columns: 64px minmax(0, 1fr) auto; column-gap: 12px; }
+  .sec-list-h ~ .rows .row.thumbed .thumb { width: 64px; height: 64px; grid-row: 1 / span 3; }
+  .sec-list-h ~ .rows .row.thumbed .value { grid-row: 1; align-self: start; }
+}
+.gallery { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.gallery img { aspect-ratio: 4 / 3; object-fit: contain; background: var(--accent-soft); }
+@media (max-width: 560px) { .gallery { grid-template-columns: repeat(2, 1fr); } }
