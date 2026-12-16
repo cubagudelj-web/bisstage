@@ -274,25 +274,43 @@ async function shrink(file) {
   return blob;
 }
 
+// Svaka fotografija sprema se dvaput: puna (do 1600 px) i mala sličica (_t.jpg, 360 px) za popise.
+async function shrinkTo(file, max, quality) {
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise(r => c.toBlob(r, "image/jpeg", quality));
+}
+const thumbPath = p => String(p).replace(/\.jpg$/i, "_t.jpg");
+async function putImage(path, file) {
+  const blob = await shrink(file);
+  await q(sb.storage.from("slike").upload(path, blob, { contentType: "image/jpeg", upsert: false }));
+  try { const t = await shrinkTo(blob, 360, 0.78); if (t) await sb.storage.from("slike").upload(thumbPath(path), t, { contentType: "image/jpeg", upsert: true }); }
+  catch (e) { console.warn("sličica", e); }
+}
+// Sličica za popis; starije fotografije nemaju je pa se tada učita puna.
+const thumbImg = (path, props) => h("img", { ...props, src: imgUrl(thumbPath(path)), decoding: "async",
+  onerror: e => { const im = e.currentTarget; if (!im.dataset.full) { im.dataset.full = "1"; im.src = imgUrl(path); } } });
 async function uploadSlike(oglasId, files) {
   if (files.length > MAX_SLIKA) throw new UserError(`Možeš dodati najviše ${MAX_SLIKA} fotografija.`);
   const paths = [];
   for (const f of files) {
-    const blob = await shrink(f);
     const path = `${uid()}/${oglasId}/${crypto.randomUUID()}.jpg`;
-    await q(sb.storage.from("slike").upload(path, blob, { contentType: "image/jpeg", upsert: false }));
+    await putImage(path, f);
     paths.push(path);
   }
   return paths;
 }
 async function uploadGearImg(opremaId, file) {
-  const blob = await shrink(file);
   const path = `${uid()}/oprema/${opremaId}/${crypto.randomUUID()}.jpg`;
-  await q(sb.storage.from("slike").upload(path, blob, { contentType: "image/jpeg", upsert: false }));
+  await putImage(path, file);
   return path;
 }
 async function removeSlike(paths) {
-  if (paths?.length) { const { error } = await sb.storage.from("slike").remove(paths); if (error) console.warn(error); }
+  paths = (paths || []).filter(Boolean);
+  if (paths.length) { const { error } = await sb.storage.from("slike").remove([...paths, ...paths.map(thumbPath)]); if (error) console.warn(error); }
 }
 
 function ytId(text) {
@@ -387,7 +405,7 @@ async function izvodacForm(existing) {
       let old = null;
       if (files.length) {
         const path = `${uid()}/glazbenici/${id}/${crypto.randomUUID()}.jpg`;
-        await q(sb.storage.from("slike").upload(path, await shrink(files[0]), { contentType: "image/jpeg", upsert: false }));
+        await putImage(path, files[0]);
         row.slika = path; old = existing?.slika;
       }
       if (existing) await q(sb.from("izvodaci").update({ ...row, updated_at: new Date().toISOString() }).eq("id", id));
@@ -422,7 +440,7 @@ function mjestoForm(existing) {
         row.slike = [];
         for (const f of files) {
           const path = `${uid()}/mjesta/${id}/${crypto.randomUUID()}.jpg`;
-          await q(sb.storage.from("slike").upload(path, await shrink(f), { contentType: "image/jpeg", upsert: false }));
+          await putImage(path, f);
           row.slike.push(path);
         }
         old = existing?.slike;
@@ -434,7 +452,7 @@ function mjestoForm(existing) {
   });
 }
 const mjCard = o => h("a", { class: "muz-card", href: "/prostor/" + o.id },
-  o.slike?.length ? h("img", { class: "muz-photo", src: imgUrl(o.slike[0]), alt: "", loading: "lazy" }) : h("span", { class: "muz-photo ph", "aria-hidden": "true" }, MJ_ICON[o.vrsta] || "♪"),
+  o.slike?.length ? thumbImg(o.slike[0], { class: "muz-photo", alt: "", loading: "lazy" }) : h("span", { class: "muz-photo ph", "aria-hidden": "true" }, MJ_ICON[o.vrsta] || "♪"),
   h("span", { class: "muz-info" },
     h("span", { class: "tag" }, o.vrsta),
     h("b", { class: "muz-name" }, o.naziv),
@@ -542,7 +560,7 @@ const metaHead = (title, meta, btn) => h("div", { class: "head-row" }, h("div", 
 const CAT_ICON = { "Akustične gitare": "🎸", "Električne gitare": "🎸", "Bas gitare": "🎸", "Gitarske pedale": "🎛️", "Gitarska pojačala": "🔊", "Bas pojačala": "🔊",
   "Bubnjevi i udaraljke": "🥁", "Klavijature": "🎹", "Harmonike": "🪗", "Gudački": "🎻", "Puhački": "🎺", "Tamburice": "🪕", "Mikrofoni": "🎤", "Ozvučenje": "🔊", "Studijska oprema": "🎚️" };
 function thumb(o) {
-  if (o.slike?.length) return h("img", { class: "thumb", src: imgUrl(o.slike[0]), alt: "", loading: "lazy", width: 56, height: 56 });
+  if (o.slike?.length) return thumbImg(o.slike[0], { class: "thumb", alt: "", loading: "lazy", width: 56, height: 56 });
   return h("span", { class: "thumb ph", "aria-hidden": "true" }, CAT_ICON[o.kategorija] || "♪");
 }
 // Mjesto s ikonom pribadače.
@@ -566,10 +584,10 @@ const featFirst = rows => [...rows].sort((a, b) => (featured(b) - featured(a)) |
 // Oglas je aktivan dok nije prodan i dok nije istekao.
 const activeAds = query => query.eq("prodano", false).gt("istjece", new Date().toISOString());
 const adState = o => o.prodano ? "prodano" : (o.istjece && new Date(o.istjece) < new Date() ? "isteklo" : "aktivan");
-async function withFeatured(tbl, cols, rows) {
+async function withFeatured(tbl, cols, rowsP) {
   let fq = sb.from(tbl).select(cols).gt("istaknut_do", new Date().toISOString());
   if (tbl === "oglasi") fq = activeAds(fq);
-  const feat = await q(fq.order("istaknut_od", { ascending: false }).limit(50));
+  const [rows, feat] = await Promise.all([rowsP, q(fq.order("istaknut_od", { ascending: false }).limit(50))]); // oba upita odjednom
   const ids = new Set(rows.map(r => r.id));
   return featFirst([...feat.filter(f => !ids.has(f.id)), ...rows]);
 }
@@ -871,9 +889,8 @@ const clCard = c => h("a", { class: "cl-card", href: "/clanak/" + c.id },
     h("strong", {}, c.naslov), c.sazetak ? h("span", { class: "cl-saz" }, c.sazetak) : null,
     h("span", { class: "meta" }, h("span", {}, clDate(c)))));
 async function uploadClImg(clanakId, file) {
-  const blob = await shrink(file);
   const path = `${uid()}/clanci/${clanakId}/${crypto.randomUUID()}.jpg`;
-  await q(sb.storage.from("slike").upload(path, blob, { contentType: "image/jpeg", upsert: false }));
+  await putImage(path, file);
   return path;
 }
 
@@ -902,7 +919,7 @@ function sendMsgForm(userId, url, naziv) {
 async function updateMsgCount() {
   const el = $("msgs");
   if (!session || !(await hasPoruke())) { if (el) el.hidden = true; return; }
-  try { unreadMsgs = await q(sb.rpc("broj_neprocitanih")) || 0; } catch { return; }
+  try { const { data, error } = await sb.rpc("broj_neprocitanih"); if (error) return; unreadMsgs = data || 0; } catch { return; } // čitanje ne briše predmemoriju upita
   renderMsgs();
 }
 function renderMsgs() {
@@ -1414,7 +1431,7 @@ const views = {
       o.slike?.length ? h("img", { src: imgUrl(o.slike[0]), alt: "", loading: "lazy" }) : h("span", { class: "feat-ph", "aria-hidden": "true" }, "♪"),
       h("span", { class: "tag feat" }, "Istaknuto"), h("strong", {}, o.naslov), h("span", { class: "value" }, price(o)), h("span", { class: "meta" }, place(o)))));
 
-    const pic = (path, size) => path ? h("img", { class: "pb-thumb", src: imgUrl(path), alt: "", width: size, height: size, loading: "lazy" }) : h("span", { class: "pb-thumb ph", "aria-hidden": "true" }, "♪");
+    const pic = (path, size) => path ? thumbImg(path, { class: "pb-thumb", alt: "", width: size, height: size, loading: "lazy" }) : h("span", { class: "pb-thumb ph", "aria-hidden": "true" }, "♪");
     const li = el => h("li", {}, el);
     const empty = (title, text, href, label) => h("div", { class: "pb-empty" }, h("b", {}, title), h("p", {}, text),
       typeof href === "function" ? h("button", { class: "pb-btn", type: "button", onclick: href }, label) : h("a", { class: "pb-btn", href }, label));
@@ -1537,7 +1554,7 @@ const views = {
       h("div", { class: "tools" }, pick("c-oglasi", "Kategorija", st, "cat", CATS), pick("d-oglasi", "Država", st, "drzava", COUNTRIES)),
       sh.listHead, list);
     const cols = session ? OGLAS_JAVNO + ",kontakt" : OGLAS_JAVNO;
-    const rows = await withFeatured("oglasi", cols, await q(activeAds(sb.from("oglasi").select(cols)).order("created_at", { ascending: false }).limit(LIMIT)));
+    const rows = await withFeatured("oglasi", cols, q(activeAds(sb.from("oglasi").select(cols)).order("created_at", { ascending: false }).limit(LIMIT)));
     await loadNames(rows.map(r => r.autor));
     if (!alive()) return;
     const saveSearch = h("button", { class: "btn small quiet", type: "button", onclick: async e => {
@@ -1566,7 +1583,7 @@ const views = {
       h("div", { class: "tools" }, pick("v-poslovi", "Vrsta", st, "vrsta", JOBS), pick("d-poslovi", "Država", st, "drzava", COUNTRIES)),
       sh.listHead, list);
     const cols = session ? POSAO_JAVNO + ",kontakt" : POSAO_JAVNO;
-    const rows = await withFeatured("poslovi", cols, await q(sb.from("poslovi").select(cols).order("created_at", { ascending: false }).limit(LIMIT)));
+    const rows = await withFeatured("poslovi", cols, q(sb.from("poslovi").select(cols).order("created_at", { ascending: false }).limit(LIMIT)));
     await loadNames(rows.map(r => r.autor));
     if (!alive()) return;
     redraw = () => fill(list, rows.filter(o => (!st.vrsta || o.vrsta === st.vrsta) && (!st.drzava || o.drzava === st.drzava) && hit(st.q, o.naslov, o.opis, o.grad))
@@ -1667,7 +1684,7 @@ const views = {
             row.id = crypto.randomUUID();
             for (const f of files) {
               const path = `${uid()}/forum/${row.id}/${crypto.randomUUID()}.jpg`;
-              await q(sb.storage.from("slike").upload(path, await shrink(f), { contentType: "image/jpeg", upsert: false }));
+              await putImage(path, f);
               paths.push(path);
             }
             row.slike = paths;
@@ -2229,7 +2246,7 @@ const views = {
       const atBottom = innerHeight + scrollY >= document.body.scrollHeight - 80;
       last = lastId;
       thread.replaceChildren(...(ms.length ? ms.map(bubble) : [emptyBox(null, "Još nema poruka.")]));
-      if (sudionik) { q(sb.rpc("procitaj_razgovor", { p_razgovor: id })).then(updateMsgCount).catch(() => {}); }
+      if (sudionik) { sb.rpc("procitaj_razgovor", { p_razgovor: id }).then(updateMsgCount, () => {}); }
       if (atBottom || ms.length) thread.lastElementChild?.scrollIntoView({ block: "end" });
     };
     let form = null;
