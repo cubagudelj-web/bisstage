@@ -829,7 +829,7 @@ function adBody(o) {
       ...soldBtns(o),
       canEdit(o) ? h("button", { class: "btn small quiet", type: "button", onclick: () => oglasForm(o) }, "Uredi") : null,
       delBtn(o, async () => { await removeSlike(o.slike); await q(sb.from("oglasi").delete().eq("id", o.id)); }),
-      msgBtn(o.autor, "/oglas/" + o.id, o.naslov), shareBtn("/oglas/" + o.id, o.naslov), reportBtn("oglas", o, "/oglas/" + o.id, o.naslov)),
+      msgBtn(o.autor, "/oglas/" + o.id, o.naslov), shareBtn("/oglas/" + o.id, `${o.naslov} – ${price(o)}`), reportBtn("oglas", o, "/oglas/" + o.id, o.naslov)),
   ];
 }
 const RAZLOZI = ["Spam ili reklama", "Prijevara ili lažna objava", "Uvredljiv sadržaj", "Nezakonit sadržaj", "Ne pripada ovdje", "Drugo"];
@@ -913,9 +913,9 @@ async function uploadClImg(clanakId, file) {
 }
 
 // Privatne poruke (SQL 31)
-let porukeOK = null, unreadMsgs = 0;
+let porukeOK = null, porukeIma = null, unreadMsgs = 0;
 function hasPoruke() {
-  if (porukeOK === null) porukeOK = sb.from("razgovori").select("id").limit(1).then(({ error }) => !error, () => false);
+  if (porukeOK === null) porukeOK = sb.from("razgovori").select("id").limit(1).then(({ error }) => (porukeIma = !error), () => (porukeIma = false));
   return porukeOK;
 }
 function msgBtn(userId, url, naziv) {
@@ -951,6 +951,89 @@ function renderMsgs() {
   el.title = "Poruke";
   el.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>';
   if (unreadMsgs) el.append(h("span", { class: "badge" }, unreadMsgs > 99 ? "99+" : String(unreadMsgs)));
+  renderBottomNav();
+}
+// Izbornik s ponudom što se može objaviti (gumb "+ Objavi" i dobrodošlica novom korisniku).
+let pendingAction = null; // npr. "tema": forum nakon učitavanja otvori obrazac za novu temu
+const OBJAVI = {
+  oglas: ["🎸", "Oglas", "Prodaj ili kupi instrument i opremu", () => { go("/oglasi"); oglasForm(); }],
+  glazbenik: ["🎤", "Profil glazbenika ili benda", "Predstavi se da te nađu za svirke i suradnje", () => { go("/glazbenici"); izvodacForm(); }],
+  oprema: ["🎛️", "Moja oprema", "Pokaži na čemu sviraš i ocijeni opremu", () => go("/moja-oprema")],
+  posao: ["🤝", "Posao ili svirka", "Tražiš zamjenu, glazbenika ili profesora", () => { go("/poslovi"); posaoForm(); }],
+  dogadaj: ["📅", "Događaj", "Koncert, natjecanje, radionica ili jam session", () => { go("/dogadaji"); eventForm(); }],
+  tema: ["💬", "Tema na forumu", "Pitaj zajednicu ili pokreni raspravu", () => { pendingAction = "tema"; go("/forum"); }],
+  prostor: ["🏠", "Prostor ili usluga", "Studio, probaonica, servis ili glazbena škola", () => { go("/prostori"); mjestoForm(); }],
+  koncerti: ["🎟️", "Pogledaj koncerte i natjecanja", "Što se događa ovaj tjedan u tvojoj blizini", () => go("/dogadaji")],
+};
+function choiceSheet({ title, intro, keys, close = "Zatvori", note }) {
+  const dlg = $("dlg");
+  if (dlg.open) dlg.close();
+  const run = fn => () => {
+    dlg.close();
+    if (!session && fn !== OBJAVI.koncerti[3]) { needLogin(); return; }
+    fn();
+  };
+  const sheetForm = h("form", { method: "dialog", class: "sheet", tabindex: "-1" },
+    h("h2", {}, title),
+    intro ? h("p", { class: "sheet-intro" }, intro) : null,
+    h("div", { class: "sheet-list" }, keys.map(k => {
+      const [ico, naslov, opis, fn] = OBJAVI[k];
+      return h("button", { type: "button", class: "sheet-item", onclick: run(fn) },
+        h("span", { class: "sheet-ico", "aria-hidden": "true" }, ico), h("span", {}, h("b", {}, naslov), h("small", {}, opis)));
+    })),
+    note ? h("p", { class: "hint" }, note) : null,
+    h("div", { class: "actions" }, h("button", { class: "btn quiet", value: "x" }, close)));
+  dlg.replaceChildren(sheetForm);
+  dlg.classList.add("as-sheet");
+  dlg.addEventListener("close", () => dlg.classList.remove("as-sheet"), { once: true });
+  dlg.showModal();
+  sheetForm.focus({ preventScroll: true }); // bez istaknutog prvog izbora
+}
+const objaviMenu = () => choiceSheet({ title: "Što želiš objaviti?", keys: ["oglas", "glazbenik", "oprema", "posao", "dogadaj", "tema", "prostor"],
+  intro: session ? null : "Objava je besplatna. Za objavu se prvo prijavi ili napravi račun." });
+
+// Dobrodošlica: novom korisniku (račun mlađi od 7 dana) jednom ponudimo prve korake.
+function welcome() {
+  if (!session || !me || $("dlg").open) return;
+  const key = "bisstage-dobrodoslica-" + me.id;
+  try { if (localStorage.getItem(key)) return; localStorage.setItem(key, "1"); } catch { return; }
+  if (!(Date.now() - Date.parse(session.user?.created_at || 0) < 7 * 864e5)) return;
+  choiceSheet({ title: `Pozdrav, ${me.ime}! 🎶`, intro: "Dobrodošlica na BisStage. Što želiš prvo napraviti?",
+    keys: ["glazbenik", "oglas", "oprema", "koncerti", "tema"], close: "Samo ću razgledati",
+    note: matchMedia("(max-width: 760px)").matches ? "Sve ovo kasnije nađeš pod gumbom ＋ dolje na sredini." : "Sve ovo kasnije nađeš u rubrikama gornjeg izbornika." });
+}
+
+// Donja traka na mobitelu: Oglasnik · Događaji · + Objavi · Poruke (ili Glazbenici) · Profil
+const BN_SVG = {
+  oglasi: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+  dogadaji: '<rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>',
+  glazbenici: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .6 3.2 2.4 3.5 5.2"/>',
+  poruke: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+  profil: '<circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4.2 4-6.5 8-6.5s7.2 2.3 8 6.5"/>',
+};
+const bnIco = k => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${BN_SVG[k]}</svg>`;
+function renderBottomNav() {
+  let bar = $("bnav");
+  if (!bar) { bar = h("nav", { class: "bnav", id: "bnav", "aria-label": "Brzi izbornik" }); document.body.append(bar); document.body.classList.add("has-bnav"); }
+  const item = (href, k, label, badge) => {
+    const a = h("a", { href, "data-k": k }); a.innerHTML = bnIco(k); a.append(h("span", {}, label));
+    if (badge) a.append(h("span", { class: "badge" }, badge > 99 ? "99+" : String(badge)));
+    return a;
+  };
+  const plus = h("button", { type: "button", class: "bn-plus", onclick: objaviMenu, "aria-haspopup": "dialog" },
+    h("span", { class: "bn-circle", "aria-hidden": "true" }), h("span", {}, "Objavi"));
+  plus.firstChild.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+  const msgsOn = session && porukeIma !== false;
+  bar.replaceChildren(item("/oglasi", "oglasi", "Oglasnik"), item("/dogadaji", "dogadaji", "Događaji"), plus,
+    msgsOn ? item("/poruke", "poruke", "Poruke", unreadMsgs) : item("/glazbenici", "glazbenici", "Glazbenici"),
+    session ? item(reportCount ? "/prijave" : "/racun", "profil", "Profil", reportCount) : item("/prijava", "profil", "Prijava"));
+  markBottomNav();
+}
+function markBottomNav() {
+  const bar = $("bnav"); if (!bar) return;
+  const p = location.pathname, sec = document.documentElement.dataset.sec;
+  const k = /^\/(poruke|razgovor)/.test(p) ? "poruke" : sec === "account" ? "profil" : sec;
+  bar.querySelectorAll("a").forEach(a => a.dataset.k === k ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
 }
 function shareBtn(path, naslov) {
   const url = new URL(path, location.origin).href, text = naslov + " – BisStage";
@@ -1619,6 +1702,7 @@ const views = {
           { name: "tekst", label: "Tekst", type: "textarea", required: true, max: 5000 }],
         save: v => { const [kategorija, pod] = v.mjesto.split("|"); return q(sb.from("teme").insert({ naslov: v.naslov, kategorija, podkategorija: pod || null, tekst: v.tekst })); } });
     };
+    if (pendingAction === "tema") { pendingAction = null; setTimeout(newTopic); }
     const sh = secHead({ title: "Forum", lead: "Pitanja, savjeti i razgovori među glazbenicima. Pitaj kolege ili pomozi drugima.", id: "q-forum", st,
       ph: "Pretraži teme: ozvučenje, svadba…", list, sel: ".rows > a", forms: ["tema", "teme", "tema"], listTitle: "Teme",
       actions: h("button", { class: "btn", type: "button", onclick: newTopic }, "Otvori temu") });
@@ -2889,6 +2973,7 @@ async function route(keepScroll) {
   document.documentElement.dataset.sec = navName; // boja dijela kao na pedali početne (styles.css)
   document.querySelectorAll("#nav a").forEach(a => a.getAttribute("href") === "/" + navName ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   navName === "account" ? $("account").setAttribute("aria-current", "page") : $("account").removeAttribute("aria-current");
+  markBottomNav();
   const y = window.scrollY;
   try { await views[name](m && m[2], alive); }
   catch (e) {
@@ -2925,6 +3010,7 @@ function renderAccount() {
   a.classList.toggle("login", !session);
   if (session) { a.replaceChildren(me ? avatar(me.id) : "", (me?.ime || "Moj račun") + (reportCount ? " · " + plural(reportCount, "prijava", "prijave", "prijava") : "")); a.href = reportCount ? "/prijave" : "/racun"; }
   else { a.textContent = "Prijava"; a.href = "/prijava"; }
+  renderBottomNav();
 }
 
 
@@ -2960,6 +3046,7 @@ async function boot() {
       updateMsgCount().catch(() => {});
       if (event === "PASSWORD_RECOVERY") { go("/nova-lozinka"); return; }
       if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED") refresh();
+      if (event === "SIGNED_IN") setTimeout(welcome, 1200);
     }, 0);
   });
   addEventListener("popstate", () => route());
@@ -3039,5 +3126,6 @@ async function boot() {
     go(u.pathname + u.search);
   });
   route();
+  setTimeout(welcome, 1500);
 }
 boot();
