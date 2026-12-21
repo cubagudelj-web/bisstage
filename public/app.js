@@ -709,6 +709,35 @@ function gearText(text) {
   out.push(text.slice(last));
   return out;
 }
+// Poveznice u tekstu korisnika postaju klikabilne (vanjske se otvaraju u novoj kartici).
+const URL_RE = /\bhttps?:\/\/[^\s<>"]+|\bwww\.[^\s<>"]+/gi;
+function linkText(text, gear) {
+  if (!text) return text;
+  const out = [], plain = t => (gear ? [].concat(gearText(t)) : [t]);
+  let last = 0;
+  for (const m of String(text).matchAll(URL_RE)) {
+    const raw = m[0].replace(/[.,;:!?)\]}"'»“”]+$/, "");
+    let u = null;
+    try { u = new URL(raw.startsWith("www.") ? "https://" + raw : raw); } catch {}
+    if (!u || !/^https?:$/.test(u.protocol)) continue;
+    out.push(...plain(text.slice(last, m.index)));
+    const own = u.hostname === location.hostname || /^(www\.)?bisstage\.com$/.test(u.hostname);
+    const label = raw.length > 60 ? raw.slice(0, 57) + "…" : raw;
+    out.push(own ? h("a", { href: u.pathname + u.search }, label)
+      : h("a", { class: "ext", href: u.href, target: "_blank", rel: "noopener nofollow ugc" }, label));
+    last = m.index + raw.length;
+  }
+  if (!out.length) return gear ? gearText(text) : text;
+  out.push(...plain(text.slice(last)));
+  return out;
+}
+// Prvi YouTube video spomenut u tekstu prikaže se ispod objave (učitava se tek na klik).
+function textVideo(text, title) {
+  for (const m of String(text || "").matchAll(URL_RE)) {
+    try { const id = ytId(m[0].replace(/[.,;:!?)\]}"'»“”]+$/, "")); if (id) return videoBox(id, title); } catch {}
+  }
+  return null;
+}
 const fill = (el, items, emptyEl) => el.replaceChildren(...(items.length ? items : [emptyEl]));
 
 /* Postoji li stupac u bazi (novi stupci rade tek kad se pokrene odgovarajući SQL). */
@@ -821,7 +850,7 @@ function adBody(o) {
       h("img", { src: imgUrl(p), alt: o.naslov, loading: "lazy" }))), tile) : null,
     vid,
     adState(o) !== "aktivan" ? h("p", { class: "notice-box" }, adState(o) === "prodano" ? "Ovaj je oglas označen kao prodan." : "Ovaj je oglas istekao i više se ne prikazuje na popisu.") : null,
-    h("p", {}, o.opis), gearLink(o), h("p", { class: "by" }, "Objavio: ", authorLink(o.autor)), contact(o),
+    h("p", {}, linkText(o.opis)), gearLink(o), h("p", { class: "by" }, "Objavio: ", authorLink(o.autor)), contact(o),
     canEdit(o) && o.istjece && adState(o) === "aktivan" ? h("p", { class: "hint" }, "Oglas ističe " + date(o.istjece) + ".") : null,
     h("div", { class: "actions" },
       ...(adState(o) === "aktivan" ? featureBtns("oglasi", o) : []),
@@ -1403,7 +1432,7 @@ function eventForm(existing) {
 }
 
 function jobBody(o) {
-  return [h("p", {}, o.opis), h("p", { class: "by" }, "Objavio: ", authorLink(o.autor)), contact(o), h("div", { class: "actions" },
+  return [h("p", {}, linkText(o.opis)), h("p", { class: "by" }, "Objavio: ", authorLink(o.autor)), contact(o), h("div", { class: "actions" },
     ...featureBtns("poslovi", o),
     canEdit(o) ? h("button", { class: "btn small quiet", type: "button", onclick: () => posaoForm(o) }, "Uredi") : null,
     delBtn(o, () => q(sb.from("poslovi").delete().eq("id", o.id))),
@@ -1626,7 +1655,7 @@ const views = {
             e.kalendar ? null : [h("dt", {}, "Objavio"), h("dd", {}, authorLink(e.autor))]),
           e.kalendar ? h("p", { class: "hint" }, "Događaj je preuzet iz organizatorova javnog kalendara. Provjeri pojedinosti kod organizatora.") : null,
           e.poveznica ? h("div", {}, h("a", { class: "btn", href: e.poveznica, target: "_blank", rel: "noopener nofollow ugc" }, ["Koncert", "Festival"].includes(e.vrsta) ? "Ulaznice i više informacija" : "Više informacija")) : null,
-          h("p", { class: "prose" }, e.opis),
+          h("p", { class: "prose" }, linkText(e.opis)),
           eventMap(e),
           past ? null : h("div", { class: "actions" }, ...calLinks(e)),
           h("div", { class: "actions" },
@@ -1753,7 +1782,7 @@ const views = {
         h("span", {}, h("a", { href: "/forum", onclick: e => { e.preventDefault(); toCat(t.kategorija, "")(); } }, t.kategorija),
           t.podkategorija ? [" › ", h("a", { href: "/forum", onclick: e => { e.preventDefault(); toCat(t.kategorija, t.podkategorija)(); } }, t.podkategorija)] : null),
         authorLink(t.autor), h("span", {}, date(t.created_at))]),
-      h("article", { class: "post" }, h("p", { class: "prose" }, gearText(t.tekst)), h("div", { class: "actions" },
+      h("article", { class: "post" }, h("p", { class: "prose" }, linkText(t.tekst, true)), textVideo(t.tekst, t.naslov), h("div", { class: "actions" },
         canMove ? h("button", { class: "btn small quiet", type: "button", onclick: move }, "Premjesti") : null,
         delBtn(t, async () => { await removeSlike(rs.flatMap(r => r.slike || [])); await q(sb.from("teme").delete().eq("id", t.id)); go("/forum"); }), shareBtn("/tema/" + t.id, t.naslov), reportBtn("tema", t, "/tema/" + t.id, t.naslov))));
     let form;
@@ -1799,7 +1828,7 @@ const views = {
       form = h("p", {}, h("a", { href: "/prijava", onclick: () => { try { sessionStorage.setItem("povratak", location.pathname); } catch {} } }, "Prijavi se"), " da odgovoriš.");
     }
     list.replaceChildren(h("h2", {}, plural(rs.length, "odgovor", "odgovora", "odgovora")),
-      ...rs.map(r => h("article", { class: "post" }, h("div", { class: "meta" }, authorLink(r.autor), h("span", {}, date(r.created_at))), h("p", { class: "prose" }, gearText(r.tekst)),
+      ...rs.map(r => h("article", { class: "post" }, h("div", { class: "meta" }, authorLink(r.autor), h("span", {}, date(r.created_at))), h("p", { class: "prose" }, linkText(r.tekst, true)), textVideo(r.tekst, t.naslov),
         r.slike?.length ? h("div", { class: "reply-photos" }, r.slike.map((p, i) => h("button", { type: "button", class: "reply-photo", "aria-label": `Otvori fotografiju ${i + 1}`, onclick: () => openGallery(r.slike, i, "Fotografija u odgovoru") },
           h("img", { src: imgUrl(p), alt: "", loading: "lazy" })))) : null,
         h("div", { class: "actions" }, delBtn(r, async () => { await removeSlike(r.slike); await q(sb.from("odgovori").delete().eq("id", r.id)); }), reportBtn("odgovor", r, "/tema/" + t.id, "Odgovor u temi: " + t.naslov)))), form);
@@ -1914,7 +1943,7 @@ const views = {
     list.replaceChildren(h("h2", {}, "Iskustva korisnika"),
       ...(rs.length ? rs.map(r => h("article", { class: "post" },
         h("div", { class: "meta" }, authorLink(r.autor), h("span", {}, date(r.created_at)), ...CRIT.map(([k, l]) => h("span", {}, `${l} ${r[k]}/5`))),
-        h("p", { class: "prose" }, r.tekst), h("div", { class: "actions" }, delBtn(r, () => q(sb.from("recenzije").delete().eq("id", r.id))), reportBtn("recenzija", r, "/oprema/" + g.id, "Ocjena za: " + g.naziv)))) : [emptyBox("Još nema ocjena", "Budi prvi koji će ocijeniti ovaj model.")]));
+        h("p", { class: "prose" }, linkText(r.tekst, true)), h("div", { class: "actions" }, delBtn(r, () => q(sb.from("recenzije").delete().eq("id", r.id))), reportBtn("recenzija", r, "/oprema/" + g.id, "Ocjena za: " + g.naziv)))) : [emptyBox("Još nema ocjena", "Budi prvi koji će ocijeniti ovaj model.")]));
   },
 
   async oglas(id, alive) {
@@ -1979,7 +2008,7 @@ const views = {
       o.slike?.length ? h("div", { class: "gallery" }, o.slike.map((p, i) => h("button", { type: "button", class: "thumb-btn", "aria-label": `Otvori fotografiju ${i + 1} od ${o.slike.length}`, onclick: () => openGallery(o.slike, i, o.naziv) },
         h("img", { src: imgUrl(p), alt: o.naziv, loading: "lazy" })))) : null,
       h("dl", { class: "facts" }, ...fact("Cijena", o.cijena), ...fact("Radno vrijeme", o.radno_vrijeme), ...fact("Kontakt", o.kontakt), ...fact("Web", pv)),
-      h("p", { class: "prose" }, o.opis),
+      h("p", { class: "prose" }, linkText(o.opis)),
       eventMap({ mjesto: o.adresa, grad: o.grad, drzava: o.drzava }),
       h("p", { class: "by" }, "Dodao: ", authorLink(o.autor), " · ažurirano " + date(o.updated_at)),
       h("div", { class: "actions" },
@@ -2002,7 +2031,7 @@ const views = {
       h("div", { class: "stack" },
         h("div", {}, h("span", { class: "tag" }, IZV_LABEL[o.vrsta] || o.vrsta), h("h1", { class: "muz-title" }, o.naziv), h("div", { class: "meta" }, h("span", {}, "📍 " + place(o)), o.cijena ? h("span", { class: "value" }, o.cijena) : null)),
         chipList("Instrumenti", o.instrumenti), chipList("Žanrovi", o.zanrovi), chipList("Dostupan za", dostupnoOf(o)),
-        h("p", { class: "prose" }, o.opis), pv,
+        h("p", { class: "prose" }, linkText(o.opis)), pv,
         o.video ? videoBox(o.video, o.naziv) : null,
         h("p", { class: "by" }, "Profil objavio: ", authorLink(o.autor), " · ažurirano " + date(o.updated_at)),
         contact(o),
@@ -2337,7 +2366,7 @@ const views = {
     let last = null;
     const bubble = m => h("div", { class: "msg" + (m.autor === uid() ? " mine" : "") },
       m.kontekst_url ? h("a", { class: "msg-ctx", href: m.kontekst_url }, "U vezi s: " + (m.kontekst_naziv || "objava")) : null,
-      h("p", { class: "prose" }, m.tekst),
+      h("p", { class: "prose" }, linkText(m.tekst)),
       h("div", { class: "msg-meta" }, h("span", {}, (sudionik ? "" : nameOf(m.autor) + " · ") + date(m.created_at)),
         m.autor !== uid() ? reportBtn("poruka", m, "/razgovor/" + id, `Poruka od ${nameOf(m.autor)}: ${m.tekst}`) : null));
     const load = async () => {

@@ -1023,3 +1023,5 @@ h3.sub { font-size: 1rem; font-weight: 700; color: var(--muted); margin-top: 4px
 }
 @media print { .bnav { display: none !important; } }
 .sheet:focus { outline: none; }
+.post .video-wrap { margin: 2px 0 12px; }
+.prose a.ext, .more a.ext { overflow-wrap: anywhere; }
