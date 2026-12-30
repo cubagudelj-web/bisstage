@@ -1,7 +1,8 @@
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://challenges.cloudflare.com https://static.cloudflareinsights.com; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://livgzretoteimhcwocvk.supabase.co; connect-src 'self' https://livgzretoteimhcwocvk.supabase.co wss://livgzretoteimhcwocvk.supabase.co https://cloudflareinsights.com; frame-src https://www.youtube-nocookie.com https://www.google.com https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://livgzretoteimhcwocvk.supabase.co; connect-src 'self' https://livgzretoteimhcwocvk.supabase.co wss://livgzretoteimhcwocvk.supabase.co https://cloudflareinsights.com; frame-src https://www.youtube-nocookie.com https://www.google.com https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000
   Permissions-Policy: camera=(), microphone=(), geolocation=()
 
 /*.js
